@@ -1,3 +1,4 @@
+
 # Welcome to Knowmon
 
 This is the sample vault. It's a small but realistic knowledge base: about seven weeks of one person's journal, reading notes, two side projects and a few recipes. Open the graph (`Ctrl+G`) or the timeline (`Ctrl+Shift+T`) to see how the notes connect.

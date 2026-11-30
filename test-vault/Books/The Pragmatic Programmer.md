@@ -16,3 +16,17 @@ A collection of practical advice for working programmers. The ideas I want to ke
 - **Good-enough software**: involve users in deciding when it's good enough.
 
 Applied to Knowmon: the Q&A feature started as a tracer bullet ([[2026-10-21]]), and the [[Dev log]] shows each part being thickened afterwards.
+
+$$\LaTeX \\
+E=mc^2
+$$
+
+```cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    cout << "Hello World";
+    return 0;
+}
+```
