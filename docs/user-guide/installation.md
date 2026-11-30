@@ -11,12 +11,12 @@ Download the file for your system from the [Releases page](https://github.com/ri
 
 | System                              | File                       |
 | ----------------------------------- | -------------------------- |
-| Debian, Ubuntu, and derivatives     | `knowmon_0.1.0_amd64.deb`  |
-| Fedora, RHEL, Rocky, AlmaLinux      | `knowmon-0.1.0.x86_64.rpm` |
-| Other distributions, incl. openSUSE | `knowmon-0.1.0.AppImage`   |
-| Windows (experimental)              | `knowmon-0.1.0-setup.exe`  |
-| macOS, Apple Silicon (experimental) | `knowmon-0.1.0-arm64.dmg`  |
-| macOS, Intel (experimental)         | `knowmon-0.1.0-x64.dmg`    |
+| Debian, Ubuntu, and derivatives     | `knowmon_0.2.0_amd64.deb`  |
+| Fedora, RHEL, Rocky, AlmaLinux      | `knowmon-0.2.0.x86_64.rpm` |
+| Other distributions, incl. openSUSE | `knowmon-0.2.0.AppImage`   |
+| Windows (experimental)              | `knowmon-0.2.0-setup.exe`  |
+| macOS, Apple Silicon (experimental) | `knowmon-0.2.0-arm64.dmg`  |
+| macOS, Intel (experimental)         | `knowmon-0.2.0-x64.dmg`    |
 
 Only 64-bit x86 (`x86_64`) Linux is available. Not sure which Mac you have? Apple menu → **About This Mac**: "Chip: Apple M…" means Apple Silicon, "Processor: Intel…" means Intel.
 
@@ -27,13 +27,13 @@ AI features need [Ollama](https://ollama.com), installed separately; Knowmon wor
 - **deb**:
 
   ```bash
-  sudo apt install ./knowmon_0.1.0_amd64.deb
+  sudo apt install ./knowmon_0.2.0_amd64.deb
   ```
 
 - **rpm**:
 
   ```bash
-  sudo dnf install ./knowmon-0.1.0.x86_64.rpm
+  sudo dnf install ./knowmon-0.2.0.x86_64.rpm
   ```
 
   The rpm's dependency names follow Fedora's packaging and may not resolve on openSUSE, so use the AppImage there.
@@ -43,8 +43,8 @@ Then open Knowmon from your applications menu. To remove it: `sudo apt remove kn
 **AppImage** needs no installation; make it executable and run it:
 
 ```bash
-chmod +x knowmon-0.1.0.AppImage
-./knowmon-0.1.0.AppImage
+chmod +x knowmon-0.2.0.AppImage
+./knowmon-0.2.0.AppImage
 ```
 
 No FUSE 2 (`libfuse2`) is required. On Ubuntu 24.04 and later, AppArmor restricts Chromium's sandbox; the AppImage detects this and starts with `--no-sandbox` automatically. The app works normally but with one less layer of protection, so on Debian / Ubuntu the deb is recommended.
@@ -53,7 +53,7 @@ No FUSE 2 (`libfuse2`) is required. On Ubuntu 24.04 and later, AppArmor restrict
 
 > The Windows version is built and tested automatically but hasn't been tried on a real machine yet. Please [report problems](https://github.com/richardlaiis/Knowmon/issues).
 
-Run `knowmon-0.1.0-setup.exe`. The installer isn't code-signed, so Windows SmartScreen shows "Windows protected your PC": click **More info → Run anyway**. Knowmon then appears in the Start menu and on the desktop. To remove it: **Settings → Apps → Installed apps → Knowmon → Uninstall**.
+Run `knowmon-0.2.0-setup.exe`. The installer isn't code-signed, so Windows SmartScreen shows "Windows protected your PC": click **More info → Run anyway**. Knowmon then appears in the Start menu and on the desktop. To remove it: **Settings → Apps → Installed apps → Knowmon → Uninstall**.
 
 ### macOS (experimental)
 
@@ -178,7 +178,7 @@ Download the new version from the [Releases page](https://github.com/richardlaii
 
 Knowmon doesn't check for updates itself; watch the Releases page (on GitHub: **Watch → Custom → Releases**) to be notified.
 
-> **Built a 1.0.0 deb yourself earlier?** Self-built installers before the first release were numbered 1.0.0, so apt treats 0.1.0 as a downgrade. Remove the old one first with `sudo apt remove knowmon`. Your notes and settings are kept.
+> **Built a 1.0.0 deb yourself earlier?** Self-built installers before the first release were numbered 1.0.0, so apt treats the 0.x releases as a downgrade. Remove the old one first with `sudo apt remove knowmon`. Your notes and settings are kept.
 
 ### From source
 
