@@ -21,6 +21,11 @@ export type ExportRequest =
 export type PrintJob =
   { kind: 'note'; path: string; doc: string } | { kind: 'graph'; model: SvgModel; caption: string }
 
+/** The PDF's Title metadata (printToPDF takes it from document.title): the note's name, or the graph's file name */
+export function pdfTitle(req: ExportRequest): string {
+  return req.kind === 'note' ? noteName(req.path) : req.fileName
+}
+
 export function printRootElement(): HTMLElement | null {
   return document.getElementById('print-root')
 }
@@ -52,6 +57,7 @@ export function usePdfExport(): PdfExport {
     if (running.current || !root) return null
     running.current = true
     setBusy(true)
+    const appTitle = document.title
     try {
       let opts: PdfExportOptions
       let next: PrintJob
@@ -75,8 +81,10 @@ export function usePdfExport(): PdfExport {
       await nextFrame()
       await document.fonts.ready
       await nextFrame()
+      document.title = pdfTitle(req)
       return await window.api.export.pdf(opts)
     } finally {
+      document.title = appTitle
       ready.current = null
       setJob(null)
       setBusy(false)

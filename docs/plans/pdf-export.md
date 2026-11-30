@@ -157,3 +157,4 @@ Verified with a harness that rendered the real print components in a hidden Elec
 - Under the dark theme, the page margins and the space below the content were dark, because `color-scheme: dark` sets the canvas color. Print CSS sets `color-scheme: light` on `:root`.
 - `height: 100vh` in print is the page's content height, so the graph SVG fills exactly one page.
 - `![[embed]]` (unsupported) stays as source text in exported notes, as in chat.
+- PDF viewers showed "Knowmon" as the title: `printToPDF` takes the Title metadata from `document.title`. `usePdfExport` now sets it to the note's name (or the graph's file name) while printing and restores it afterwards (`pdfTitle`, tested).
