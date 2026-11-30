@@ -1,0 +1,88 @@
+# Development journal
+
+What was added to Knowmon, oldest first. One entry per working day, covering features users can see and the infrastructure behind them. Design decisions are in `architecture.md`, open tasks in `roadmap.md`, and each feature's plan in `plans/`. Add an entry here when you finish a task.
+
+## 2026-10-06: Skeleton and editor (phase 0–1)
+
+- Electron + electron-vite + React + TypeScript project, vitest, ESLint/Prettier, `CLAUDE.md`, first versions of `src/shared/types.ts` and the SQLite schema, the sample vault.
+- Opening a folder as a vault (the last vault isn't reopened automatically; the folder dialog starts there). The file tree can create, rename and delete notes, with deletions going to the system trash.
+- CodeMirror 6 editor with autosave (500 ms after typing stops, `Ctrl+S` immediately). chokidar picks up external changes; open notes reload, or offer a choice when they have unsaved edits.
+- `note_events` (create / edit / open) recorded from day one in `.knowmon/events.jsonl`, the only source of truth besides the Markdown files.
+- Live Markdown preview: marks are hidden except around the cursor, with headings, lists, task checkboxes, code blocks with syntax highlighting and frontmatter. `Ctrl+E` toggles source mode. Light and dark themes.
+
+## 2026-10-07: Links, search, graph and tabs (phases 2–3)
+
+- Indexer: frontmatter, `[[wikilinks]]` and dates parsed by pure functions, written to SQLite incrementally by content hash. The DB is rebuilt from the vault when deleted or when the schema version changes.
+- Full-text search with FTS5 `trigram` (works for Chinese), the Backlinks panel, `[[` autocompletion and the Quick switcher (`Ctrl+O`).
+- Global graph (Cytoscape drawing, `d3-force` layout in a Web Worker, labels that don't overlap) and the per-note local graph with depth 1–3. Plan: `plans/phase3-graph.md`.
+- Browser-like tabs: a note, the graph or (later) the timeline. Clicking replaces the current tab, `Ctrl+click` opens a new one. Resizable side panels and global shortcuts. Plan: `plans/workspace-tabs.md`.
+
+## 2026-10-08: Time layer (phase 4)
+
+- Time edges derived automatically: `same_session` (edited in the same work session), `same_day` (close event dates) and `sequence` (previous/next note in the same folder).
+- Timeline tab (`Ctrl+Shift+T`) by event date or by when notes were written.
+- Graph filters: edge types and a time range slider. Time parameters configurable in `.knowmon/settings.json`. Plan: `plans/phase4-time.md`; design: `time-layer.md`.
+
+## 2026-10-12: Local LLM basics (phase 5)
+
+- Ollama client with a connection check; every non-AI feature keeps working without it.
+- Note chunking and `bge-m3` embeddings in sqlite-vec, with hybrid retrieval (full text + vectors + graph neighbors + time filter).
+- Summarize a note or the selection (`Ctrl+Shift+S`), and `semantic` edges in the graph. Plan: `plans/phase5-llm.md`.
+
+## 2026-10-18: Q&A and the Agent (phases 6–7)
+
+- Chat panel: answers grounded in the vault with numbered, clickable sources, and time ranges parsed from the question ("last month", 「最近 7 天」). Plan: `plans/phase6-rag.md`.
+- Agent: multi-step tasks with visible progress. Read-only tools (`search_notes`, `get_note`, `get_neighbors`, `list_notes_in_range`) plus write tools (`create_note`, `add_tags`) that wait for the user's confirmation, with proposals editable before Apply. Plan: `plans/phase7-agent.md`.
+
+## 2026-10-19: Agent performance
+
+- Simple Agent tasks took close to 10 minutes on a laptop CPU. Fewer tool calls (8 → 5), smaller tool results within a fixed budget that never rewrites earlier messages (so Ollama's prompt cache keeps working), and one `num_ctx` (8192) for all chat features so switching doesn't reload the model. The same four tasks went from 651 to 410 seconds. Details: "Performance tuning" in `plans/phase7-agent.md`.
+
+## 2026-10-20: Images, user guide, Linux packaging (phase 8 begins)
+
+- New notes and folders are named in the file tree before they're created.
+- Images: `![alt](relative path)` renders in live preview through the `knowmon-asset://` protocol. Pasted or dropped images are saved to `attachments/`.
+- User guide (then in Traditional Chinese and English) and an installation guide.
+- Linux packaging: deb and AppImage, with sqlite-vec working in the packaged app and settings shared with the development build. Plan: `plans/phase8-packaging.md`.
+
+## 2026-11-05: Retrieval ranking plan (not implemented)
+
+- Investigation and plan for Hybrid search ranking: Chinese segmentation, a vector similarity floor and a capped neighbor bonus (`plans/search-ranking.md`). The code changes haven't been made yet.
+
+## 2026-11-11: Tables
+
+- GFM tables render as tables in live preview and turn back into source when the cursor enters. Inline styles, wikilinks and `\|` work in cells; `\|` is also the wikilink label separator inside tables. Plan: `plans/table-rendering.md`.
+
+## 2026-11-13: Logo, icons, remote Ollama guide
+
+- App logo (a K of connected nodes in a dotted time ring) replacing the Electron icon, hand-written SVG UI icons, welcome and empty pages, and a settings gear menu. Plan: `plans/ui-logo-icons.md`.
+- User guide page on running Ollama on another machine. Plan: `plans/remote-ollama.md`.
+
+## 2026-11-17: CI, installers for all platforms, v0.1.0
+
+- GitHub Actions: tests on Linux, Windows and macOS for every push and PR. Pushing a `v*` tag builds AppImage, deb, rpm, a Windows installer and macOS dmg files (arm64 and x64) into a draft Release. Plan: `plans/release-ci.md`; process: `releasing.md`.
+- MIT license, LF line endings, rpm for Fedora. Version **0.1.0** (tagged 2026-11-18).
+
+## 2026-11-20: Cloud chat providers
+
+- Summaries, Chat and the Agent can use OpenAI, Gemini or any OpenAI-compatible API instead of Ollama, after the user confirms that note content will be sent there. Embeddings still come from Ollama. API keys are encrypted with the OS keyring and never sent to the renderer. Plan: `plans/cloud-providers.md`.
+
+## 2026-11-25: Math
+
+- LaTeX math with KaTeX: `$…$` and `$$…$$` in live preview and table cells; AI replies also accept `\(…\)` and `\[…\]`. Prices like `$5 and $10` stay text. Plan: `plans/latex-rendering.md`.
+
+## 2026-11-26: AI limits, English, sample vault
+
+- Configurable context length and max output for chat, one pair for Ollama and one for cloud providers. Replies cut off by the limit end with a notice. Plan: `plans/configurable-llm-limits.md`.
+- Docs, plans, code comments and test titles translated to English. Plan: `plans/english-translation.md`.
+- A richer English sample vault (~35 notes over seven weeks) plus a Chinese folder. Plan: `plans/sample-vault-english.md`.
+
+## 2026-11-27: Docs and v0.2.0
+
+- README reworked (privacy and time context up front, local AI setup, a guide to the AI features); the user guide flattened into `docs/user-guide/`.
+- Version **0.2.0**.
+
+## 2026-11-30: PDF export, Hack font
+
+- PDF export for the current note and the global or local graph (button, or `Ctrl+P`). Notes keep tables, task boxes, highlighted code, math and images; the graph is vector SVG of what's on screen. Always light colors; the PDF title is the note's or graph's name. Plan: `plans/pdf-export.md`.
+- Hack is the code and frontmatter font, with a CJK fallback. Decided: bundle Hack with the app when packaging (open task in `roadmap.md`).

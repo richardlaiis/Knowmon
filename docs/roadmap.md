@@ -37,7 +37,7 @@ Folder responsibilities:
 - `src/main/llm/`: Ollama client, cloud (OpenAI-compatible) client, retrieval, agent tools.
 - `src/renderer/`: four UI modules: `editor/`, `graph/`, `timeline/`, `chat/`.
 - `test-vault/`: the sample vault, about 35 English notes over seven weeks (journal, books, projects, meetings, recipes, a Markdown showcase) plus a small Chinese folder, `中文/`; see `docs/plans/sample-vault-english.md`.
-- `docs/`: `architecture.md`, `roadmap.md`, `testing.md` (test checklist), `plans/` (an implementation plan for each feature), `user-guide/` (the user guide).
+- `docs/`: `architecture.md`, `roadmap.md`, `dev-journal.md` (what was added, in time order), `testing.md` (test checklist), `plans/` (an implementation plan for each feature), `user-guide/` (the user guide).
 
 ## Current progress
 
