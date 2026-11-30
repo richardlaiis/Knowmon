@@ -178,6 +178,7 @@ Done when: all three platforms have installable, fully functional (including AI)
 - [ ] Installers: Windows and macOS packaging (must build on each OS or in CI), license (LICENSE), version number, and update the installation page of the user guide
   - [x] CI (tests on three platforms) and tag-triggered packaging into a draft Release, rpm added for Linux, MIT LICENSE, version 0.1.0, installation guide reworked around downloading installers (2026-11-17, see `docs/plans/release-ci.md` and `docs/releasing.md`)
   - [ ] Verify the Windows and macOS installers on real machines (currently marked experimental)
+  - [ ] Bundle the Hack font (code and frontmatter) with the app, so it's used on machines that don't have it installed; Hack is MIT-licensed, so include its license (user decision, 2026-11-30)
 
 ## Next steps
 
