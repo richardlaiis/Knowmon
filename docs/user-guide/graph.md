@@ -26,14 +26,15 @@ Bigger nodes have more connections. Notes that don't exist yet (only mentioned i
 
 ### Toolbar
 
-| Item                  | What it does                                                                |
-| --------------------- | --------------------------------------------------------------------------- |
-| `12 notes · 18 edges` | What's shown; with a filter active it reads "8 of 12 notes"                 |
-| Edge type buttons     | Turn each kind of line on or off — see below                                |
-| **Labels**            | Show or hide note names (names also hide automatically when zoomed far out) |
-| **Fit**               | Zoom to fit everything                                                      |
-| **Re-layout**         | Throw away the current positions and lay out again                          |
-| **Settings**          | Time and Semantic link settings — see [Time context](time.md#settings)      |
+| Item                  | What it does                                                                 |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `12 notes · 18 edges` | What's shown; with a filter active it reads "8 of 12 notes"                  |
+| Edge type buttons     | Turn each kind of line on or off — see below                                 |
+| **Labels**            | Show or hide note names (names also hide automatically when zoomed far out)  |
+| **Fit**               | Zoom to fit everything                                                       |
+| **Re-layout**         | Throw away the current positions and lay out again                           |
+| **Export PDF**        | Save the graph as shown to a PDF — see [Exporting to PDF](#exporting-to-pdf) |
+| **Settings**          | Time and Semantic link settings — see [Time context](time.md#settings)       |
 
 Below the toolbar is the **time range slider** — see "Filtering by time" below.
 
@@ -97,9 +98,19 @@ Switch the right panel to **Local graph**. It's centered on the current note (hi
 | ----------------- | ------------------------------------------------------------------------ |
 | **Depth** (1–3)   | How far out to go: 1 = directly connected, 2 = neighbors of neighbors, … |
 | **Fit**           | Zoom to fit everything                                                   |
+| **PDF**           | Save this local graph to a PDF                                           |
 | Edge type buttons | Same as the global graph, but set independently                          |
 
 The local graph **filters edge types first, then finds neighbors**. Show only Sequence, for example, and the local graph follows previous/next links — a chain of journal entries.
+
+## Exporting to PDF
+
+**Export PDF** in the graph toolbar (or `Ctrl+P` while the graph tab is open), and **PDF** in the Local graph, save the graph to a one-page PDF:
+
+- It shows exactly what's on screen: the current positions, edge types, time range and Labels setting. Notes hidden by a filter are left out.
+- It's drawn as vector graphics, so you can zoom in as far as you like and still read the names; the names can be searched in a PDF viewer.
+- The whole graph is fitted to the page (landscape when the graph is wider than it is tall), whatever part of it you were zoomed into. A line at the top gives the note and edge counts, the time range and the date.
+- Colors are always the light theme's.
 
 ## Known limitations
 

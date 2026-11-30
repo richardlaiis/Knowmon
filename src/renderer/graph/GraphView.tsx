@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import cytoscape, { type Core, type ElementDefinition, type NodeSingular } from 'cytoscape'
 import type { GraphData } from '../../shared/types'
+import type { GraphSnapshot } from '../print/graphSvg'
 import {
   adjacency,
   diffGraph,
@@ -36,6 +37,36 @@ export interface GraphViewProps {
   onProgress?: (progress: number | null) => void
   /** Hidden nodes (time filter): only not shown, still part of the layout, so nodes don't move when filtering */
   hidden?: ReadonlySet<string>
+  /** Filled with a function returning what's visible now (positions, sizes, edges) for PDF export */
+  snapshotRef?: { current: (() => GraphSnapshot) | null }
+}
+
+/** The visible nodes at their current positions, and the edges between them */
+function snapshot(cy: Core, hidden: ReadonlySet<string> | undefined): GraphSnapshot {
+  const shown = new Set<string>()
+  const nodes: GraphSnapshot['nodes'] = []
+  cy.nodes().forEach((n) => {
+    if (hidden?.has(n.id())) return
+    shown.add(n.id())
+    const { x, y } = n.position()
+    nodes.push({
+      id: n.id(),
+      title: String(n.data('title') ?? ''),
+      x,
+      y,
+      size: Number(n.data('size')) || 0,
+      current: n.hasClass('current')
+    })
+  })
+  const edges: GraphSnapshot['edges'] = []
+  cy.edges().forEach((e) => {
+    const source = e.data('source') as string
+    const target = e.data('target') as string
+    if (shown.has(source) && shown.has(target)) {
+      edges.push({ source, target, type: e.data('type'), weight: Number(e.data('weight')) || 1 })
+    }
+  })
+  return { nodes, edges }
 }
 
 /** When fewer than this fraction of nodes are added/removed, only reheat gently instead of redoing the whole layout */
@@ -204,6 +235,8 @@ export function GraphView(props: GraphViewProps): React.JSX.Element {
       textureOnViewport: true
     })
     cyRef.current = cy
+    const snapshotRef = latest.current.snapshotRef
+    if (snapshotRef) snapshotRef.current = () => snapshot(cy, latest.current.hidden)
 
     const worker = new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' })
     workerRef.current = worker
@@ -278,6 +311,7 @@ export function GraphView(props: GraphViewProps): React.JSX.Element {
     resize.observe(host.current!)
 
     return () => {
+      if (snapshotRef) snapshotRef.current = null
       resize.disconnect()
       if (s.frame) cancelAnimationFrame(s.frame)
       if (s.hideFrame) cancelAnimationFrame(s.hideFrame)

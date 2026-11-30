@@ -1,5 +1,6 @@
 // Cytoscape styles. Colors come from CSS variables in main.css and are regenerated when the theme changes.
 import type { StylesheetJson } from 'cytoscape'
+import type { LinkType } from '../../shared/types'
 import { LABEL_FONT_SIZE, LABEL_GAP } from './labelCollide'
 
 export interface GraphColors {
@@ -31,6 +32,48 @@ export function readColors(el: Element = document.documentElement): GraphColors 
   }
 }
 
+/** How each edge type is drawn; shared by the Cytoscape style and the PDF export (print/graphSvg.ts) */
+export interface EdgeLook {
+  color: Exclude<keyof GraphColors, 'fg' | 'accent' | 'border' | 'bg'>
+  /** Dash pattern (solid when missing) */
+  dash?: number[]
+  opacity: number
+  /** A fixed width; when missing, the width grows with the weight (edgeWidth) */
+  width?: number
+}
+
+// Time edges: colors and line styles distinguish the types (haystack doesn't support arrows, so sequence's direction isn't drawn).
+// --border is too faint when zoomed out, so wikilinks use --muted with transparency.
+// Semantic weights are similarities (0–1), so wikilink count widths don't apply.
+export const EDGE_LOOKS: Record<LinkType, EdgeLook> = {
+  wikilink: { color: 'muted', opacity: 0.35 },
+  same_session: { color: 'session', dash: [6, 4], opacity: 0.55 },
+  same_day: { color: 'day', dash: [2, 3], opacity: 0.6 },
+  sequence: { color: 'sequence', opacity: 0.5 },
+  semantic: { color: 'semantic', width: 1.5, opacity: 0.45 }
+}
+
+/** Weight-based width, the same as Cytoscape's mapData(weight, 1, 5, 1, 2.5) (clamped at both ends) */
+export function edgeWidth(type: LinkType, weight: number): number {
+  const fixed = EDGE_LOOKS[type].width
+  if (fixed !== undefined) return fixed
+  const w = Math.min(5, Math.max(1, weight))
+  return 1 + ((w - 1) / 4) * 1.5
+}
+
+function edgeTypeStyle(type: LinkType, c: GraphColors): StylesheetJson[number] {
+  const look = EDGE_LOOKS[type]
+  return {
+    selector: `edge[type = "${type}"]`,
+    style: {
+      'line-color': c[look.color],
+      opacity: look.opacity,
+      ...(look.dash ? { 'line-style': 'dashed', 'line-dash-pattern': look.dash } : {}),
+      ...(look.width !== undefined ? { width: look.width } : {})
+    }
+  }
+}
+
 export function graphStyle(c: GraphColors, labels: boolean): StylesheetJson {
   return [
     {
@@ -56,37 +99,14 @@ export function graphStyle(c: GraphColors, labels: boolean): StylesheetJson {
         // haystack is Cytoscape's fastest edge (straight, no arrows)
         'curve-style': 'haystack',
         'haystack-radius': 0,
-        width: 'mapData(weight, 1, 5, 1, 2.5)',
-        // --border is too faint when zoomed out, so use --muted with transparency
-        'line-color': c.muted,
-        opacity: 0.35
+        width: 'mapData(weight, 1, 5, 1, 2.5)'
       }
     },
-    // Time edges: colors and line styles distinguish the types (haystack doesn't support arrows, so sequence's direction isn't drawn)
-    {
-      selector: 'edge[type = "same_session"]',
-      style: {
-        'line-color': c.session,
-        'line-style': 'dashed',
-        'line-dash-pattern': [6, 4],
-        opacity: 0.55
-      }
-    },
-    {
-      selector: 'edge[type = "same_day"]',
-      style: {
-        'line-color': c.day,
-        'line-style': 'dashed',
-        'line-dash-pattern': [2, 3],
-        opacity: 0.6
-      }
-    },
-    { selector: 'edge[type = "sequence"]', style: { 'line-color': c.sequence, opacity: 0.5 } },
-    // Semantic weights are similarities (0–1), so wikilink count widths don't apply
-    {
-      selector: 'edge[type = "semantic"]',
-      style: { 'line-color': c.semantic, width: 1.5, opacity: 0.45 }
-    },
+    edgeTypeStyle('wikilink', c),
+    edgeTypeStyle('same_session', c),
+    edgeTypeStyle('same_day', c),
+    edgeTypeStyle('sequence', c),
+    edgeTypeStyle('semantic', c),
     { selector: 'node.current', style: { 'background-color': c.accent, 'font-weight': 'bold' } },
     { selector: '.faded', style: { opacity: 0.12 } },
     { selector: 'node.highlight', style: { 'background-color': c.accent, label: 'data(title)' } },

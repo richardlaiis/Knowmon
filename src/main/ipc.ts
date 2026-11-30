@@ -1,5 +1,7 @@
 // IPC handlers: the renderer can only reach files and the DB through here (and the KnowmonAPI exposed by preload)
-import { BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron'
+import { writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { IPC } from '../shared/channels'
 import { isCloudProvider } from '../shared/llm'
 import type {
@@ -14,6 +16,7 @@ import type {
   SummaryChunk,
   TreeNode
 } from '../shared/types'
+import { pdfExportOptions, pdfFileName, printOptions } from './export'
 import { createKeyStore } from './llm/secrets'
 import { LlmService } from './llm/service'
 import { loadSettings, saveSettings } from './settings'
@@ -25,6 +28,8 @@ export interface IpcContext {
 
 let current: Vault | null = null
 let llm: LlmService | null = null
+/** Folder of the last PDF export in this session (the Save dialog starts there) */
+let lastExportDir: string | null = null
 
 function broadcast(
   channel: string,
@@ -182,6 +187,26 @@ export function registerIpc(ctx: IpcContext): void {
     requireLlm().confirm(String(id ?? ''), Number(step), agentDecision(decision))
   )
   ipcMain.handle(IPC.llmCancel, (_e, id: unknown) => requireLlm().cancel(String(id ?? '')))
+
+  ipcMain.handle(IPC.exportPdf, async (event, input: unknown): Promise<string | null> => {
+    const opts = pdfExportOptions(input)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const saveOpts: Electron.SaveDialogOptions = {
+      title: 'Export to PDF',
+      defaultPath: join(lastExportDir ?? app.getPath('documents'), pdfFileName(opts.fileName)),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation']
+    }
+    const result = win
+      ? await dialog.showSaveDialog(win, saveOpts)
+      : await dialog.showSaveDialog(saveOpts)
+    if (result.canceled || !result.filePath) return null
+    const file = /\.pdf$/i.test(result.filePath) ? result.filePath : `${result.filePath}.pdf`
+    const pdf = await event.sender.printToPDF(printOptions(opts, app.getSystemLocale()))
+    await writeFile(file, pdf)
+    lastExportDir = dirname(file)
+    return file
+  })
 }
 
 /** A confirmation result from the renderer; anything invalid counts as a rejection */

@@ -3,9 +3,12 @@
 import { markdownLanguage } from '@codemirror/lang-markdown'
 import type { MarkdownConfig, MarkdownParser } from '@lezer/markdown'
 import type { SyntaxNode } from '@lezer/common'
+import { resolveImageSrc } from '../../shared/assets'
 import { wikilinkTarget } from '../../shared/links'
 import { isOpenableUrl } from '../editor/livePreview'
 import { mathMarkdown, mathSource } from '../editor/mathSyntax'
+import { frontmatterLength } from '../editor/syntax'
+import { parseAlign, type Align } from '../editor/tables'
 
 export type MdInline =
   | { t: 'text'; text: string }
@@ -17,16 +20,28 @@ export type MdInline =
   | { t: 'cite'; n: number }
   /** $…$, \(…\); display for $$…$$ or \[…\] */
   | { t: 'math'; tex: string; display: boolean }
+  /** ![alt](path) in note mode; rel is the vault-relative path (resolveImageSrc) */
+  | { t: 'image'; rel: string; alt: string }
 
 export type MdBlock =
   | { t: 'p'; children: MdInline[] }
   | { t: 'h'; level: number; children: MdInline[] }
-  | { t: 'list'; ordered: boolean; start: number; items: MdBlock[][] }
-  | { t: 'code'; text: string }
+  | {
+      t: 'list'
+      ordered: boolean
+      start: number
+      items: MdBlock[][]
+      /** Note mode only: per item, true/false for a task ([x] / [ ]), null for an ordinary item */
+      checks?: (boolean | null)[]
+    }
+  /** lang (the fence's language tag) is only set in note mode */
+  | { t: 'code'; text: string; lang?: string }
   | { t: 'quote'; children: MdBlock[] }
   | { t: 'hr' }
   /** A $$ … $$ or \[ … \] block */
   | { t: 'math'; tex: string }
+  /** GFM table (note mode only; chat shows tables as source) */
+  | { t: 'table'; align: Align[]; head: MdInline[][]; rows: MdInline[][][] }
 
 const WikiLink: MarkdownConfig = {
   defineNodes: ['WikiLink'],
@@ -64,6 +79,8 @@ const base = markdownLanguage.parser as MarkdownParser
 const math = mathMarkdown({ brackets: true })
 const parser = base.configure([WikiLink, math])
 const citationParser = base.configure([WikiLink, Citation, math])
+// Notes only have $ and $$ (the same as the editor)
+const noteParser = base.configure([WikiLink, mathMarkdown()])
 
 /** Syntax marks that output no content */
 const MARKS = new Set([
@@ -89,11 +106,20 @@ function children(node: SyntaxNode): SyntaxNode[] {
 export interface ParseOptions {
   /** Parse [n] as citation numbers */
   citations?: boolean
+  /**
+   * A whole note (PDF export): skips the frontmatter, accepts only $ / $$ math, and adds tables, images,
+   * task items and code languages. path is the note's vault path, used to resolve image paths.
+   */
+  note?: { path: string }
 }
 
 export function parseMarkdown(text: string, opts: ParseOptions = {}): MdBlock[] {
-  const src = text
+  const note = opts.note
+  const src = note ? text.slice(frontmatterLength(text)) : text
   const slice = (from: number, to: number): string => src.slice(from, to)
+  /** Inside a table cell, \| in code and math stands for | (in GFM a bare | always separates columns) */
+  let inCell = false
+  const unpipe = (s: string): string => (inCell ? s.replace(/\\\|/g, '|') : s)
 
   /** The inline content between from and to; anything outside child nodes is plain text */
   function inlines(node: SyntaxNode, from: number, to: number): MdInline[] {
@@ -126,7 +152,7 @@ export function parseMarkdown(text: string, opts: ParseOptions = {}): MdBlock[] 
           const marks = children(c).filter((m) => m.name === 'CodeMark')
           const a = marks[0]?.to ?? c.from
           const b = marks.length > 1 ? marks[marks.length - 1].from : c.to
-          out.push({ t: 'code', text: slice(a, b).trim() || slice(a, b) })
+          out.push({ t: 'code', text: unpipe(slice(a, b).trim() || slice(a, b)) })
           break
         }
         case 'WikiLink': {
@@ -156,7 +182,18 @@ export function parseMarkdown(text: string, opts: ParseOptions = {}): MdBlock[] 
           break
         case 'InlineMath': {
           const m = mathSource(c, slice)
-          if (m.tex) out.push({ t: 'math', tex: m.tex, display: m.display })
+          if (m.tex) out.push({ t: 'math', tex: unpipe(m.tex), display: m.display })
+          else push(slice(c.from, c.to))
+          break
+        }
+        case 'Image': {
+          // Note mode only (chat keeps the source); ![[x]] has no URL and stays text
+          const url = c.getChild('URL')
+          const rel = note && url ? resolveImageSrc(note.path, slice(url.from, url.to)) : null
+          const marks = children(c).filter((m) => m.name === 'LinkMark')
+          const alt = marks.length >= 2 ? slice(marks[0].to, marks[1].from) : ''
+          if (rel !== null) out.push({ t: 'image', rel, alt })
+          else if (note && url) push(alt)
           else push(slice(c.from, c.to))
           break
         }
@@ -197,20 +234,50 @@ export function parseMarkdown(text: string, opts: ParseOptions = {}): MdBlock[] 
           const items = children(c).filter((i) => i.name === 'ListItem')
           const mark = items[0]?.getChild('ListMark')
           const start = mark ? parseInt(slice(mark.from, mark.to), 10) : 1
+          const checks = note
+            ? items.map((item) => {
+                const marker = item.getChild('Task')?.getChild('TaskMarker')
+                return marker ? /x/i.test(slice(marker.from, marker.to)) : null
+              })
+            : null
           out.push({
             t: 'list',
             ordered: c.name === 'OrderedList',
             start: Number.isFinite(start) ? start : 1,
-            items: items.map(blocks)
+            items: items.map(blocks),
+            ...(checks?.some((x) => x !== null) ? { checks } : {})
           })
+          break
+        }
+        case 'Task': {
+          if (!note) {
+            pushRaw(out, c)
+            break
+          }
+          // The [ ] / [x] marker becomes the list's checks
+          const marker = c.getChild('TaskMarker')
+          out.push({ t: 'p', children: inlines(c, marker?.to ?? c.from, c.to) })
           break
         }
         case 'FencedCode':
         case 'CodeBlock': {
           const code = children(c).filter((x) => x.name === 'CodeText')
-          out.push({ t: 'code', text: code.map((x) => slice(x.from, x.to)).join('\n') })
+          const info = note ? c.getChild('CodeInfo') : null
+          const lang = info ? slice(info.from, info.to).trim() : ''
+          out.push({
+            t: 'code',
+            text: code.map((x) => slice(x.from, x.to)).join('\n'),
+            ...(lang ? { lang } : {})
+          })
           break
         }
+        case 'Table':
+          if (note) {
+            out.push(table(c))
+            break
+          }
+          pushRaw(out, c)
+          break
         case 'Blockquote':
           out.push({ t: 'quote', children: blocks(c) })
           break
@@ -227,15 +294,65 @@ export function parseMarkdown(text: string, opts: ParseOptions = {}): MdBlock[] 
           }
           break
         }
-        default: {
-          // Tables, HTML and so on: show the source
-          const raw = slice(c.from, c.to).trim()
-          if (raw) out.push({ t: 'p', children: [{ t: 'text', text: raw }] })
-        }
+        default:
+          // Tables (in chat), HTML and so on: show the source
+          pushRaw(out, c)
       }
     }
     return out
   }
 
-  return blocks((opts.citations ? citationParser : parser).parse(src).topNode)
+  function pushRaw(out: MdBlock[], c: SyntaxNode): void {
+    const raw = slice(c.from, c.to).trim()
+    if (raw) out.push({ t: 'p', children: [{ t: 'text', text: raw }] })
+  }
+
+  /** A row's cells, split at the | delimiters (leading and trailing | produce no empty cells; the same as tables.ts) */
+  function rowCells(row: SyntaxNode): MdInline[][] {
+    const delims = children(row).filter((x) => x.name === 'TableDelimiter')
+    const segs: [number, number][] = []
+    let start = row.from
+    for (const d of delims) {
+      segs.push([start, d.from])
+      start = d.to
+    }
+    segs.push([start, row.to])
+    const blank = ([a, b]: [number, number]): boolean => slice(a, b).trim() === ''
+    if (delims.length > 0 && blank(segs[0])) segs.shift()
+    if (delims.length > 0 && segs.length > 0 && blank(segs[segs.length - 1])) segs.pop()
+    inCell = true
+    try {
+      return segs.map(([a, b]) => {
+        const cell = children(row).find((x) => x.name === 'TableCell' && x.from >= a && x.to <= b)
+        return cell ? inlines(cell, cell.from, cell.to) : []
+      })
+    } finally {
+      inCell = false
+    }
+  }
+
+  function table(node: SyntaxNode): MdBlock {
+    let head: MdInline[][] = []
+    let align: Align[] = []
+    const rows: MdInline[][][] = []
+    for (const c of children(node)) {
+      if (c.name === 'TableHeader') head = rowCells(c)
+      else if (c.name === 'TableRow') rows.push(rowCells(c))
+      else if (c.name === 'TableDelimiter' && align.length === 0)
+        align = parseAlign(slice(c.from, c.to))
+    }
+    // The header sets the column count: short rows are padded, long rows are cut (the GFM rule)
+    const width = head.length
+    const fit = (row: MdInline[][]): MdInline[][] =>
+      Array.from({ length: width }, (_, i) => row[i] ?? [])
+    return {
+      t: 'table',
+      align: Array.from({ length: width }, (_, i) => align[i] ?? null),
+      head,
+      rows: rows.map(fit)
+    }
+  }
+
+  const p = note ? noteParser : opts.citations ? citationParser : parser
+  return blocks(p.parse(src).topNode)
 }

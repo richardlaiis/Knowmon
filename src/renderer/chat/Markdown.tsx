@@ -1,5 +1,6 @@
 // Renders parseMarkdown's result as React elements; wikilinks open notes and Q&A [n] citations open sources
 import { useLayoutEffect, useMemo, useRef } from 'react'
+import { assetUrl } from '../../shared/assets'
 import type { AskSource } from '../../shared/types'
 import { renderMath } from '../editor/mathRender'
 import { parseMarkdown, type MdBlock, type MdInline } from './parseMarkdown'
@@ -7,7 +8,14 @@ import { parseMarkdown, type MdBlock, type MdInline } from './parseMarkdown'
 export interface MarkdownProps {
   text: string
   className?: string
-  onOpenLink: (target: string, newTab: boolean) => void
+  /** Without it (PDF export), wikilinks are plain styled text */
+  onOpenLink?: (target: string, newTab: boolean) => void
+  /** A whole note (PDF export): see ParseOptions.note */
+  note?: { path: string }
+  /** Added to heading levels (default 2: a reply's # becomes h3) */
+  headingOffset?: number
+  /** Renders a code block's content (default: the plain text) */
+  renderCode?: (text: string, lang: string) => React.ReactNode
   /** When set, [n] renders as a citation that opens its source */
   citations?: {
     sources: AskSource[]
@@ -40,12 +48,20 @@ export function Markdown({
   text,
   className,
   onOpenLink,
+  note,
+  headingOffset = 2,
+  renderCode,
   citations
 }: MarkdownProps): React.JSX.Element {
   const withCitations = !!citations
+  const notePath = note?.path
   const tree = useMemo(
-    () => parseMarkdown(text, { citations: withCitations }),
-    [text, withCitations]
+    () =>
+      parseMarkdown(text, {
+        citations: withCitations,
+        ...(notePath !== undefined ? { note: { path: notePath } } : {})
+      }),
+    [text, withCitations, notePath]
   )
 
   const inline = (nodes: MdInline[]): React.ReactNode[] =>
@@ -83,7 +99,15 @@ export function Markdown({
             </button>
           )
         }
+        case 'image':
+          return <img key={i} src={assetUrl(n.rel)} alt={n.alt} title={n.alt || undefined} />
         case 'wikilink':
+          if (!onOpenLink)
+            return (
+              <span key={i} className="wikilink">
+                {n.label}
+              </span>
+            )
           return (
             <a
               key={i}
@@ -107,11 +131,20 @@ export function Markdown({
         case 'p':
           return <p key={i}>{inline(b.children)}</p>
         case 'h': {
-          const H = `h${Math.min(6, b.level + 2)}` as 'h3' | 'h4' | 'h5' | 'h6'
+          const H = `h${Math.min(6, Math.max(1, b.level + headingOffset))}` as 'h1'
           return <H key={i}>{inline(b.children)}</H>
         }
         case 'list': {
-          const items = b.items.map((item, j) => <li key={j}>{blocks(item)}</li>)
+          const items = b.items.map((item, j) => {
+            const check = b.checks?.[j]
+            if (check === undefined || check === null) return <li key={j}>{blocks(item)}</li>
+            return (
+              <li key={j} className={check ? 'task done' : 'task'}>
+                <input type="checkbox" checked={check} readOnly tabIndex={-1} />
+                {blocks(item)}
+              </li>
+            )
+          })
           return b.ordered ? (
             <ol key={i} start={b.start}>
               {items}
@@ -123,7 +156,7 @@ export function Markdown({
         case 'code':
           return (
             <pre key={i}>
-              <code>{b.text}</code>
+              <code>{renderCode ? renderCode(b.text, b.lang ?? '') : b.text}</code>
             </pre>
           )
         case 'quote':
@@ -132,6 +165,31 @@ export function Markdown({
           return <hr key={i} />
         case 'math':
           return <TexMath key={i} tex={b.tex} display block />
+        case 'table':
+          return (
+            <table key={i}>
+              <thead>
+                <tr>
+                  {b.head.map((cell, j) => (
+                    <th key={j} style={b.align[j] ? { textAlign: b.align[j] } : undefined}>
+                      {inline(cell)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {b.rows.map((row, r) => (
+                  <tr key={r}>
+                    {row.map((cell, j) => (
+                      <td key={j} style={b.align[j] ? { textAlign: b.align[j] } : undefined}>
+                        {inline(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
       }
     })
 

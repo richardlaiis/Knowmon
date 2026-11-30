@@ -3,8 +3,12 @@ import type { Text } from '@codemirror/state'
 
 /** End position of the YAML frontmatter at the start of the document (including the closing ---), or 0 if there is none */
 export function frontmatterEnd(doc: Text): number {
-  const head = doc.sliceString(0, Math.min(doc.length, 20_000))
-  const m = /^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?=\r?\n|$)/.exec(head)
+  return frontmatterLength(doc.sliceString(0, Math.min(doc.length, 20_000)))
+}
+
+/** frontmatterEnd for a plain string (only the first 20,000 characters are searched) */
+export function frontmatterLength(text: string): number {
+  const m = /^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?=\r?\n|$)/.exec(text.slice(0, 20_000))
   return m ? m[0].length : 0
 }
 

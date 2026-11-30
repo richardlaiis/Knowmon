@@ -185,3 +185,103 @@ describe('parseMarkdown', () => {
     ])
   })
 })
+
+describe('parseMarkdown note mode (PDF export)', () => {
+  const note = { path: 'Projects/Plan.md' }
+  const txt = (text: string): { t: 'text'; text: string } => ({ t: 'text', text })
+
+  it('skips the frontmatter and keeps heading levels', () => {
+    expect(
+      parseMarkdown('---\ntags: [a]\ndate: 2026-11-30\n---\n# Title\n\nBody', { note })
+    ).toEqual([
+      { t: 'h', level: 1, children: [txt('Title')] },
+      { t: 'p', children: [txt('Body')] }
+    ])
+  })
+
+  it('tables with alignment, inline styles, empty cells and padding to the header width', () => {
+    const md = [
+      '| Name | Score | Note |',
+      '| :--- | ---: | :-: |',
+      '| **Ann** | $x^2$ | [[Deep Work\\|DW]] |',
+      '| `a\\|b` | | |',
+      '| short |'
+    ].join('\n')
+    expect(parseMarkdown(md, { note })).toEqual([
+      {
+        t: 'table',
+        align: ['left', 'right', 'center'],
+        head: [[txt('Name')], [txt('Score')], [txt('Note')]],
+        rows: [
+          [
+            [{ t: 'strong', children: [txt('Ann')] }],
+            [{ t: 'math', tex: 'x^2', display: false }],
+            [{ t: 'wikilink', target: 'Deep Work', label: 'DW' }]
+          ],
+          [[{ t: 'code', text: 'a|b' }], [], []],
+          [[txt('short')], [], []]
+        ]
+      }
+    ])
+  })
+
+  it('chat mode still shows tables and task items as source', () => {
+    expect(parseMarkdown('| a | b |\n| - | - |\n| 1 | 2 |')).toEqual([
+      { t: 'p', children: [txt('| a | b |\n| - | - |\n| 1 | 2 |')] }
+    ])
+    expect(parseMarkdown('- [x] done')).toEqual([
+      { t: 'list', ordered: false, start: 1, items: [[{ t: 'p', children: [txt('[x] done')] }]] }
+    ])
+  })
+
+  it('images resolve relative to the note; URLs and escapes show the alt text, embeds the source', () => {
+    expect(
+      parseMarkdown('![Chart](../attachments/chart.png) ![Web](https://x.org/a.png) ![[Embed]]', {
+        note
+      })
+    ).toEqual([
+      {
+        t: 'p',
+        children: [
+          { t: 'image', rel: 'attachments/chart.png', alt: 'Chart' },
+          // ![[x]] embeds aren't supported and stay as source
+          txt(' Web ![[Embed]]')
+        ]
+      }
+    ])
+    expect(parseMarkdown('![x](../../outside.png)', { note })).toEqual([
+      { t: 'p', children: [txt('x')] }
+    ])
+    // Chat keeps the image source
+    expect(parseMarkdown('![Chart](a.png)')).toEqual([
+      { t: 'p', children: [txt('![Chart](a.png)')] }
+    ])
+  })
+
+  it('task items get checks; ordinary items in the same list are null', () => {
+    expect(parseMarkdown('- [ ] todo\n- [X] **done**\n- plain', { note })).toEqual([
+      {
+        t: 'list',
+        ordered: false,
+        start: 1,
+        items: [
+          [{ t: 'p', children: [txt('todo')] }],
+          [{ t: 'p', children: [{ t: 'strong', children: [txt('done')] }] }],
+          [{ t: 'p', children: [txt('plain')] }]
+        ],
+        checks: [false, true, null]
+      }
+    ])
+  })
+
+  it('code blocks keep their language; only $ math, not \\(', () => {
+    expect(parseMarkdown('```ts\nconst a = 1\n```\n\n\\(x\\) and $y$', { note })).toEqual([
+      { t: 'code', text: 'const a = 1', lang: 'ts' },
+      {
+        t: 'p',
+        children: [txt('(x) and '), { t: 'math', tex: 'y', display: false }]
+      }
+    ])
+    expect(parseMarkdown('```ts\nconst a = 1\n```')).toEqual([{ t: 'code', text: 'const a = 1' }])
+  })
+})

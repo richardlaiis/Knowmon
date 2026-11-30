@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { dayString, localDay } from '../../shared/time'
 import type { LinkType } from '../../shared/types'
+import type { ExportRequest, GraphSnapshot } from '../print'
 import { SettingsIcon } from '../src/components/icons'
 import { EdgeTypeFilter } from './EdgeTypeFilter'
 import { loadEdgeTypes, saveEdgeTypes } from './edgeTypes'
@@ -26,6 +28,11 @@ export interface GlobalGraphProps {
   onOpen: (path: string, newTab: boolean) => void
   onOpenSettings: () => void
   onError: (e: unknown) => void
+  onExportPdf: (req: ExportRequest) => void
+  /** An export is running (the button is disabled) */
+  exporting: boolean
+  /** Incremented to export (Ctrl/Cmd+P on the graph tab) */
+  exportKey: number
 }
 
 /** The global graph: every note, filterable by edge type and time range */
@@ -51,6 +58,36 @@ export function GlobalGraph(props: GlobalGraphProps): React.JSX.Element {
   const shownEdges = data
     ? data.edges.filter((e) => !hidden.has(e.source) && !hidden.has(e.target)).length
     : 0
+
+  const snapshotRef = useRef<(() => GraphSnapshot) | null>(null)
+  const exportPdf = (): void => {
+    const snapshot = snapshotRef.current?.()
+    if (!snapshot) return
+    const r = filter.range
+    const range = r
+      ? ` · ${filter.axis === 'event' ? 'event dates' : 'written'} ${dayString(r[0])} – ${dayString(r[1])}`
+      : ''
+    props.onExportPdf({
+      kind: 'graph',
+      snapshot,
+      labels,
+      caption: `Knowmon graph · ${snapshot.nodes.length} notes · ${snapshot.edges.length} edges${range} · exported ${localDay(Date.now())}`,
+      fileName: 'Graph'
+    })
+  }
+  // Ctrl/Cmd+P: only keys that change after mounting count
+  const exportRef = useRef(exportPdf)
+  const handledKey = useRef(props.exportKey)
+  const visibleRef = useRef(props.visible)
+  useEffect(() => {
+    exportRef.current = exportPdf
+    visibleRef.current = props.visible
+  })
+  useEffect(() => {
+    if (props.exportKey === handledKey.current) return
+    handledKey.current = props.exportKey
+    if (visibleRef.current) exportRef.current()
+  }, [props.exportKey])
 
   const changeTime = (f: TimeFilter): void => {
     setTime(f)
@@ -95,6 +132,13 @@ export function GlobalGraph(props: GlobalGraphProps): React.JSX.Element {
           Re-layout
         </button>
         <button
+          onClick={exportPdf}
+          disabled={props.exporting || !data || data.nodes.length === 0}
+          title="Export the graph as shown to PDF (Ctrl+P)"
+        >
+          Export PDF
+        </button>
+        <button
           className="with-icon"
           onClick={props.onOpenSettings}
           title="Time & link settings (session length, semantic links…)"
@@ -116,6 +160,7 @@ export function GlobalGraph(props: GlobalGraphProps): React.JSX.Element {
           relayoutKey={relayoutKey}
           fitKey={fitKey}
           onProgress={setProgress}
+          snapshotRef={snapshotRef}
         />
       )}
       {data && data.nodes.length === 0 && <p className="graph-empty">No notes yet.</p>}

@@ -65,7 +65,7 @@ export function renderedTables(state: EditorState): RenderedTable[] {
 }
 
 /** Alignment from the delimiter row (|:--|:-:|--:|) */
-function parseAlign(text: string): Align[] {
+export function parseAlign(text: string): Align[] {
   let cells = text.trim().split('|')
   if (cells[0].trim() === '') cells = cells.slice(1)
   if (cells.length > 0 && cells[cells.length - 1].trim() === '') cells = cells.slice(0, -1)

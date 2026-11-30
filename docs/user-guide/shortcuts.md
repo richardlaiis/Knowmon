@@ -18,13 +18,14 @@ These work everywhere, including inside the editor, and take priority over edito
 
 ### Tabs and panels
 
-| Shortcut                      | Action                            |
-| ----------------------------- | --------------------------------- |
-| `Ctrl+W`                      | Close the current tab             |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab               |
-| `Ctrl+B`                      | Toggle the left sidebar           |
-| `Ctrl+Alt+B`                  | Toggle the right panel            |
-| `Ctrl+E`                      | Toggle live preview / source mode |
+| Shortcut                      | Action                                      |
+| ----------------------------- | ------------------------------------------- |
+| `Ctrl+W`                      | Close the current tab                       |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab                         |
+| `Ctrl+B`                      | Toggle the left sidebar                     |
+| `Ctrl+Alt+B`                  | Toggle the right panel                      |
+| `Ctrl+E`                      | Toggle live preview / source mode           |
+| `Ctrl+P`                      | Export the current note or graph tab to PDF |
 
 ### AI
 

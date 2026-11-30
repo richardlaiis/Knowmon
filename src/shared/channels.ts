@@ -33,5 +33,6 @@ export const IPC = {
   llmAnswer: 'llm:answer',
   llmAgent: 'llm:agent',
   llmAgentChunk: 'llm:agentChunk',
-  llmConfirm: 'llm:confirm'
+  llmConfirm: 'llm:confirm',
+  exportPdf: 'export:pdf'
 } as const

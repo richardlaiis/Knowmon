@@ -1,4 +1,6 @@
-:root {
+/* #print-root (PDF export) always gets the light values, even under the dark theme (it sets its own variables) */
+:root,
+#print-root {
   --font-ui: 16px;
   --font-editor: 18px;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Noto Sans Mono CJK TC', ui-monospace, monospace;
@@ -410,6 +412,10 @@ button svg,
 }
 
 .banner.error {
+  cursor: pointer;
+}
+
+.banner.info {
   cursor: pointer;
 }
 
@@ -2512,4 +2518,261 @@ body.resizing canvas {
 .dialog .consent input {
   margin-top: 2px;
   flex-shrink: 0;
+}
+
+/* ---- PDF export (print/): only #print-root is printed; it's hidden on screen ---- */
+
+#print-root {
+  /*
+   * On screen: laid out but invisible and off-screen. With display: none, fonts it needs (KaTeX) would only start
+   * loading during printing and come out blank; laid out, document.fonts.ready waits for them (usePdfExport.ts).
+   */
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 7.3in;
+  visibility: hidden;
+  pointer-events: none;
+  /* Paper is white; everything else keeps the light theme's values */
+  --bg: #ffffff;
+  --code-bg: #f3efe6;
+  --border: #d9d1c1;
+}
+
+@media print {
+  /* The dark theme's color-scheme would paint the page margins and the space below the content dark */
+  :root {
+    color-scheme: light !important;
+  }
+
+  html,
+  body {
+    height: auto;
+    background: #ffffff !important;
+    overflow: visible;
+  }
+
+  #root {
+    display: none !important;
+  }
+
+  #print-root {
+    position: static;
+    width: auto;
+    visibility: visible;
+    color: var(--fg);
+    background: var(--bg);
+    font-size: 11pt;
+    line-height: 1.55;
+  }
+}
+
+.print-note h1,
+.print-note h2,
+.print-note h3,
+.print-note h4,
+.print-note h5,
+.print-note h6 {
+  line-height: 1.25;
+  margin: 1.2em 0 0.5em;
+  break-after: avoid;
+}
+
+.print-note h1 {
+  font-size: 1.9em;
+}
+
+.print-note h2 {
+  font-size: 1.5em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--border);
+}
+
+.print-note h3 {
+  font-size: 1.25em;
+}
+
+.print-note h4 {
+  font-size: 1.1em;
+}
+
+.print-note > :first-child,
+.print-note .print-md > :first-child {
+  margin-top: 0;
+}
+
+.print-note p,
+.print-note ul,
+.print-note ol,
+.print-note blockquote,
+.print-note pre,
+.print-note table {
+  margin: 0 0 0.8em;
+}
+
+.print-note ul,
+.print-note ol {
+  padding-left: 1.6em;
+}
+
+.print-note li > p {
+  margin: 0.15em 0;
+}
+
+.print-note li.task {
+  list-style: none;
+  position: relative;
+}
+
+.print-note li.task > input {
+  position: absolute;
+  left: -1.4em;
+  top: 0.25em;
+  margin: 0;
+}
+
+.print-note li.task.done > p {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.print-note blockquote {
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 3px solid var(--border);
+  color: var(--quote);
+}
+
+.print-note code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  background: var(--code-bg);
+}
+
+.print-note pre {
+  padding: 0.7em 0.9em;
+  border-radius: 4px;
+  background: var(--code-bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+
+.print-note pre code {
+  padding: 0;
+  background: none;
+}
+
+.print-note table {
+  border-collapse: collapse;
+  break-inside: auto;
+}
+
+.print-note tr,
+.print-note img,
+.print-note .md-math-block {
+  break-inside: avoid;
+}
+
+.print-note thead {
+  display: table-header-group;
+}
+
+.print-note th,
+.print-note td {
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.print-note th {
+  background: var(--code-bg);
+}
+
+.print-note img {
+  max-width: 100%;
+  max-height: 9in;
+}
+
+.print-note hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.2em 0;
+}
+
+.print-note a {
+  color: var(--accent);
+}
+
+.print-note .wikilink {
+  color: var(--accent);
+}
+
+.print-note .md-math-block {
+  overflow: visible;
+}
+
+/* Code highlighting (classHighlighter's tok-* classes), the same colors as the editor */
+.print-note .tok-keyword,
+.print-note .tok-operatorKeyword,
+.print-note .tok-modifier {
+  color: var(--hl-keyword);
+}
+
+.print-note .tok-string,
+.print-note .tok-string2 {
+  color: var(--hl-string);
+}
+
+.print-note .tok-comment {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+
+.print-note .tok-number,
+.print-note .tok-bool,
+.print-note .tok-atom {
+  color: var(--hl-number);
+}
+
+.print-note .tok-variableName.tok-definition,
+.print-note .tok-function {
+  color: var(--hl-function);
+}
+
+.print-note .tok-typeName,
+.print-note .tok-className,
+.print-note .tok-namespace {
+  color: var(--hl-type);
+}
+
+.print-note .tok-propertyName {
+  color: var(--hl-property);
+}
+
+.print-note .tok-tagName,
+.print-note .tok-attributeName {
+  color: var(--hl-tag);
+}
+
+/* The graph: one page; the SVG fills what's left below the caption */
+.print-graph {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  break-inside: avoid;
+}
+
+.print-graph .print-caption {
+  margin: 0 0 8px;
+  font-size: 9pt;
+  color: var(--muted);
+}
+
+.print-graph svg {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
 }

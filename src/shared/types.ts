@@ -307,6 +307,15 @@ export interface VaultChange {
   path: string
 }
 
+/** Options for exporting the print layout to PDF (added with the user's approval, 2026-11-30) */
+export interface PdfExportOptions {
+  /** Suggested file name for the Save dialog; ".pdf" is added if missing, path separators are removed */
+  fileName: string
+  landscape?: boolean
+  /** "n / N" page numbers in the footer */
+  pageNumbers?: boolean
+}
+
 export interface KnowmonAPI {
   vault: {
     pick(): Promise<string | null> // folder picker dialog
@@ -370,5 +379,12 @@ export interface KnowmonAPI {
     onAgent(cb: (c: AgentChunk) => void): () => void
     /** Answers a write proposal (AgentStep.status = 'confirm') */
     confirm(id: string, step: number, decision: AgentDecision): Promise<void>
+  }
+  export: {
+    /**
+     * Prints the window's print layout (#print-root) to PDF and saves it where the user picks.
+     * Returns the saved path, or null when the Save dialog is cancelled. (Added with the user's approval, 2026-11-30.)
+     */
+    pdf(opts: PdfExportOptions): Promise<string | null>
   }
 }

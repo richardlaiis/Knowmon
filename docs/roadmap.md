@@ -172,6 +172,7 @@ Done when: all three platforms have installable, fully functional (including AI)
 - [x] Configurable context length and max output: one pair for Ollama and one for cloud providers; the context also scales the character budgets sent to the model (2026-11-26, see `docs/plans/configurable-llm-limits.md`)
 - [x] English documentation: docs, plans, code comments and test titles translated to English; the zh-TW user guide removed (2026-11-26, see `docs/plans/english-translation.md`)
 - [x] Richer English sample vault (~35 notes plus a Chinese folder) and English test data where the language doesn't matter (2026-11-26, see `docs/plans/sample-vault-english.md`)
+- [x] PDF export: the current note and the global/local graph, vector graph, always light colors, `Ctrl+P` (2026-11-30, see `docs/plans/pdf-export.md`)
 - [ ] Settings page: combine the time and Semantic parameters, AI settings, theme and interface preferences
 - [ ] Performance: first measure 1000 and 3000 notes with `scripts/gen-vault.mjs`, then set targets (known weak spots: graph hover, first-time indexing)
 - [ ] Installers: Windows and macOS packaging (must build on each OS or in CI), license (LICENSE), version number, and update the installation page of the user guide

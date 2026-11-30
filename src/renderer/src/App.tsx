@@ -55,6 +55,7 @@ import {
 } from '../chat'
 import { createAutosave } from '../editor'
 import { GlobalGraph, LocalGraph, type Point } from '../graph'
+import { PrintRoot, usePdfExport, type ExportRequest } from '../print'
 import { TimelineView } from '../timeline'
 import { BacklinksPanel } from './components/BacklinksPanel'
 import { FileTree } from './components/FileTree'
@@ -168,6 +169,10 @@ function App(): React.JSX.Element {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [creating, setCreating] = useState<NewItem | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  /** A non-error notice (such as where a PDF was saved) */
+  const [info, setInfo] = useState<string | null>(null)
+  /** Incremented by Ctrl/Cmd+P: the active note or graph tab exports itself to PDF */
+  const [exportKey, setExportKey] = useState(0)
   const [preview, setPreview] = useState(() => loadFlag(PREVIEW_KEY))
   const [layout, setLayout] = useState<LayoutPrefs>(loadLayout)
   const [sidebarTab, setSidebarTab] = useState<'files' | 'search'>('files')
@@ -338,6 +343,17 @@ function App(): React.JSX.Element {
   const isLocalOp = useCallback(() => localOps.current > 0, [])
 
   const showError = useCallback((e: unknown) => setMessage(errorMessage(e)), [])
+  const pdf = usePdfExport()
+  const runPdf = pdf.run
+  const exportPdf = useCallback(
+    (req: ExportRequest): void => {
+      setInfo(null)
+      runPdf(req)
+        .then((saved) => saved && setInfo(`Saved PDF to ${saved}`))
+        .catch(showError)
+    },
+    [runPdf, showError]
+  )
   const autosave = useMemo(
     () =>
       createAutosave(
@@ -717,6 +733,7 @@ function App(): React.JSX.Element {
       else if (key === 't') openSwitcher(true)
       else if (key === 'g') openGraph()
       else if (key === 'b') toggleLeft()
+      else if (key === 'p') setExportKey((k) => k + 1)
       else if (key === 'w') {
         if (activeId) void closeTab(activeId)
       } else return
@@ -769,6 +786,7 @@ function App(): React.JSX.Element {
 
   return (
     <div className="layout">
+      <PrintRoot job={pdf.job} onReady={pdf.onReady} />
       {layout.leftOpen && (
         <>
           <aside className="sidebar" style={{ width: layout.left }}>
@@ -917,6 +935,11 @@ function App(): React.JSX.Element {
             {message} (click to dismiss)
           </div>
         )}
+        {info && (
+          <div className="banner info" onClick={() => setInfo(null)}>
+            {info} (click to dismiss)
+          </div>
+        )}
         {graphTab && (
           <GlobalGraph
             visible={graphTab.id === tabs.activeId}
@@ -927,6 +950,9 @@ function App(): React.JSX.Element {
             onOpen={(p, newTab) => void openNote(p, newTab)}
             onOpenSettings={openSettings}
             onError={showError}
+            onExportPdf={exportPdf}
+            exporting={pdf.busy}
+            exportKey={exportKey}
           />
         )}
         {timelineTab && (
@@ -956,6 +982,9 @@ function App(): React.JSX.Element {
               onSummarize={() => void summarize()}
               onSelectionChange={(p, text) => selections.current.set(p, text)}
               reveal={jump && jump.path === t.path ? jump : null}
+              onExportPdf={(doc) => exportPdf({ kind: 'note', path: t.path, doc })}
+              exporting={pdf.busy}
+              exportKey={exportKey}
             />
           ) : null
         )}
@@ -1076,6 +1105,8 @@ function App(): React.JSX.Element {
                 positions={graphPositions.local}
                 onOpen={(p, newTab) => void openNote(p, newTab)}
                 onError={showError}
+                onExportPdf={exportPdf}
+                exporting={pdf.busy}
               />
             )}
           </aside>

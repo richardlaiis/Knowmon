@@ -68,6 +68,9 @@ const api: KnowmonAPI = {
     agent: (req) => ipcRenderer.invoke(IPC.llmAgent, req),
     onAgent: (cb) => subscribe<AgentChunk>(IPC.llmAgentChunk, cb),
     confirm: (id, step, decision) => ipcRenderer.invoke(IPC.llmConfirm, id, step, decision)
+  },
+  export: {
+    pdf: (opts) => ipcRenderer.invoke(IPC.exportPdf, opts)
   }
 }
 

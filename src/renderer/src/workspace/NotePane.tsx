@@ -19,6 +19,12 @@ export interface NotePaneProps {
   onSelectionChange: (path: string, text: string) => void
   /** Scrolls to this line (search results); jumps again when n changes */
   reveal: { line: number; n: number } | null
+  /** Exports the editor's current content (including unsaved edits) to PDF */
+  onExportPdf: (doc: string) => void
+  /** An export is running (the button is disabled) */
+  exporting: boolean
+  /** Incremented to export the active note (Ctrl/Cmd+P) */
+  exportKey: number
 }
 
 interface Loaded {
@@ -80,6 +86,20 @@ export function NotePane(props: NotePaneProps): React.JSX.Element {
     })
   }, [isLoaded, autosave, isLocalOp, load])
 
+  // Ctrl/Cmd+P: only keys that change after mounting count, and only the active tab exports
+  const exportNow = useRef<() => void>(() => {})
+  useEffect(() => {
+    exportNow.current = () => {
+      if (active && loaded) props.onExportPdf(currentDoc.current)
+    }
+  })
+  const handledKey = useRef(props.exportKey)
+  useEffect(() => {
+    if (props.exportKey === handledKey.current) return
+    handledKey.current = props.exportKey
+    exportNow.current()
+  }, [props.exportKey])
+
   return (
     <div className="note-pane" style={active ? undefined : { display: 'none' }}>
       {externalChange && (
@@ -112,6 +132,14 @@ export function NotePane(props: NotePaneProps): React.JSX.Element {
           title="Summarize this note, or the selected text (Ctrl+Shift+S)"
         >
           Summarize
+        </button>
+        <button
+          className="mode-toggle"
+          onClick={() => props.onExportPdf(currentDoc.current)}
+          disabled={props.exporting || !loaded}
+          title="Export this note to PDF (Ctrl+P)"
+        >
+          Export PDF
         </button>
         <button
           className="mode-toggle"

@@ -162,6 +162,18 @@ If the file can't be found, you'll see a red "Image not found".
 
 When the cursor isn't on the image's line, the syntax is replaced by the image; when it is, you see both. Source mode doesn't show images.
 
+## Exporting to PDF
+
+Click **Export PDF** above a note, or press `Ctrl+P`, then choose where to save it. The PDF contains what's in the editor right now, including edits that haven't been saved yet.
+
+- The PDF always uses the light colors on white paper, even with the dark theme.
+- Headings, lists, task boxes, tables, code (with syntax colors), math and images are rendered as in live preview. The frontmatter is left out.
+- The note's name becomes the title, unless the note already starts with a `# Heading`.
+- `[[Wikilinks]]` become colored text (they can't link to other notes inside a PDF); external links stay clickable.
+- Pages are A4, or US Letter when your system's region is the US, Canada, Mexico or the Philippines, and are numbered at the bottom.
+
+To export the graph instead, see [Graph](graph.md#exporting-to-pdf).
+
 ## Editing tips
 
 A few handy editor commands (full list in [Keyboard shortcuts](shortcuts.md)):

@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { localDay } from '../../shared/time'
 import type { LinkType } from '../../shared/types'
+import type { ExportRequest, GraphSnapshot } from '../print'
+import { noteName } from '../print/note'
 import { EdgeTypeFilter } from './EdgeTypeFilter'
 import { loadEdgeTypes, saveEdgeTypes } from './edgeTypes'
 import { GraphView } from './GraphView'
@@ -18,6 +21,8 @@ export interface LocalGraphProps {
   positions: Map<string, Point>
   onOpen: (path: string, newTab: boolean) => void
   onError: (e: unknown) => void
+  onExportPdf: (req: ExportRequest) => void
+  exporting: boolean
 }
 
 /** The per-note local graph: the current note and notes within depth steps (following only the selected edge types) */
@@ -31,6 +36,20 @@ export function LocalGraph(props: LocalGraphProps): React.JSX.Element {
     () => (global ? localSubgraph(filterEdges(global, types), props.path, Number(depth)) : null),
     [global, types, props.path, depth]
   )
+
+  const snapshotRef = useRef<(() => GraphSnapshot) | null>(null)
+  const exportPdf = (): void => {
+    const snapshot = snapshotRef.current?.()
+    if (!snapshot) return
+    const name = noteName(props.path)
+    props.onExportPdf({
+      kind: 'graph',
+      snapshot,
+      labels: true,
+      caption: `Local graph of ${name} · depth ${depth} · ${snapshot.nodes.length} notes · ${snapshot.edges.length} edges · exported ${localDay(Date.now())}`,
+      fileName: `${name} – local graph`
+    })
+  }
 
   return (
     <div className="graph local-graph">
@@ -56,6 +75,13 @@ export function LocalGraph(props: LocalGraphProps): React.JSX.Element {
         <button onClick={() => setFitKey((k) => k + 1)} title="Zoom to fit">
           Fit
         </button>
+        <button
+          onClick={exportPdf}
+          disabled={props.exporting || !data}
+          title="Export this local graph to PDF"
+        >
+          PDF
+        </button>
       </div>
       <div className="graph-toolbar">
         <EdgeTypeFilter
@@ -77,6 +103,7 @@ export function LocalGraph(props: LocalGraphProps): React.JSX.Element {
           relayoutKey={0}
           fitKey={fitKey}
           autoFit
+          snapshotRef={snapshotRef}
         />
       )}
     </div>
