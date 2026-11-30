@@ -3,7 +3,8 @@
 #print-root {
   --font-ui: 16px;
   --font-editor: 18px;
-  --font-mono: 'JetBrains Mono', 'Fira Code', 'Noto Sans Mono CJK TC', ui-monospace, monospace;
+  /* Code and frontmatter: Hack (user decision, 2026-11-30); Hack has no CJK glyphs, so Chinese falls back to Noto Sans Mono CJK */
+  --font-mono: 'Hack', 'Noto Sans Mono CJK TC', ui-monospace, monospace;
 
   /* Light: off-white background, black text */
   --bg: #faf6ee;
