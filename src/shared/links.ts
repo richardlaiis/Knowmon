@@ -59,3 +59,20 @@ export function linkTextFor(path: string, resolve: LinkResolver): string {
   }
   return parts.join('/')
 }
+
+/** A wikilink to a PDF: [[paper.pdf]] (PDFs keep their extension in links; notes don't need .md) */
+export function isPdfTarget(target: string): boolean {
+  return /\.pdf$/i.test(target.trim())
+}
+
+/**
+ * Resolves a wikilink target to a note or a PDF: a .pdf target resolves among PDFs, anything else among notes,
+ * both with the same rules (linkKey only strips .md, so PDF keys keep their extension).
+ */
+export function resolveFileLink(
+  target: string,
+  notePaths: readonly string[],
+  pdfPaths: readonly string[]
+): string | null {
+  return resolveLink(target, isPdfTarget(target) ? pdfPaths : notePaths)
+}

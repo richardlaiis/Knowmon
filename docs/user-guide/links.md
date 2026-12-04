@@ -17,6 +17,7 @@ Type `[[` and a list of notes appears (with the folder each one is in):
 - Keep typing to narrow it down, `↑` `↓` to choose, `Enter` to insert, `Esc` to close.
 - Closed the menu and want it back? Press `Ctrl+Space`.
 - Knowmon inserts **the shortest link that points to exactly that note** — usually just the name, like `[[Atomic Habits]]`. If two notes share a name, it includes the folder: `[[Books/Atomic Habits]]`.
+- PDFs in the vault are listed too, marked **PDF**, mixed with the notes by how well they match. Choosing one inserts a link with the extension, like `[[paper.pdf]]`.
 
 ### Other forms
 
@@ -26,6 +27,7 @@ Type `[[` and a list of notes appears (with the folder each one is in):
 | `[[Books/Atomic Habits]]`      | Specify the folder, for notes with the same name                                     |
 | `[[Atomic Habits\|that book]]` | Link to "Atomic Habits", displayed as "that book"                                    |
 | `[[Atomic Habits#Chapter 3]]`  | Link to "Atomic Habits" (currently opens the note, without scrolling to the heading) |
+| `[[paper.pdf]]`                | Link to the PDF named `paper.pdf`; it opens in a PDF tab                             |
 
 ### Opening a link
 
@@ -35,6 +37,8 @@ Type `[[` and a list of notes appears (with the folder each one is in):
 | `Ctrl+Shift`+click | Open in a new tab       |
 
 A plain click just moves the cursor, so you can edit the link text.
+
+A link to a PDF that doesn't exist shows "PDF not found" (no note is created). Links to PDFs don't appear in the graph or in backlinks, because PDFs aren't notes.
 
 ## Link first, write later
 

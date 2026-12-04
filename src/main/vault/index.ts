@@ -42,7 +42,13 @@ import { EventsLog, movedPath, replay } from '../db/events-log'
 import { searchNotes } from '../db/search'
 import { countLinks, parseNote } from '../indexer'
 import { chunkMarkdown } from '../indexer/chunk'
-import { ATTACHMENTS_DIR, MAX_ATTACHMENT_BYTES, attachmentFileName } from '../../shared/assets'
+import {
+  ATTACHMENTS_DIR,
+  MAX_ATTACHMENT_BYTES,
+  attachmentFileName,
+  importFileName,
+  isPdfPath
+} from '../../shared/assets'
 import { clampSemanticSettings } from '../../shared/llm'
 import { clampTimeSettings } from '../../shared/time'
 import { META_DIR, isNotePath, normalizeRel, resolveInVault, titleFromPath } from './paths'
@@ -252,13 +258,53 @@ export class Vault {
         if (e.code === 'EEXIST') throw new Error(`A note with this name already exists: ${rel}`)
         throw e
       })
-      const { id } = await this.indexFile(rel, content)
-      this.relink()
-      const ts = this.now()
-      this.record(id, rel, 'create', ts)
-      if (content) this.record(id, rel, 'edit', ts)
-      this.emit({ type: 'add', path: rel })
+      await this.afterCreate(rel, content)
     })
+  }
+
+  /**
+   * Copies a PDF or a Markdown note chosen with "Add file…" in the file tree into a vault folder ('' is the root),
+   * adding a number on a name clash and never overwriting. A note is indexed and recorded like a new note
+   * (its history starts now); a PDF isn't indexed. Returns the vault-relative path.
+   */
+  addFile(folder: string, fileName: string, data: Uint8Array): Promise<string> {
+    return this.exclusive(async () => {
+      if (!(data instanceof Uint8Array)) throw new Error('File data must be bytes')
+      if (data.byteLength > MAX_ATTACHMENT_BYTES) {
+        throw new Error(`File is too large (max ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB)`)
+      }
+      const name = importFileName(fileName)
+      const dirRel = folder === '' ? '' : normalizeRel(folder)
+      const dir = dirRel === '' ? this.root : resolveInVault(this.root, dirRel)
+      const stat = await fs.stat(dir).catch(() => null)
+      if (!stat?.isDirectory()) throw new Error(`Folder not found: ${folder}`)
+      const note = isNotePath(name)
+      const content = note ? new TextDecoder().decode(data) : ''
+      const dot = name.lastIndexOf('.')
+      for (let i = 0; ; i++) {
+        const candidate = i === 0 ? name : `${name.slice(0, dot)} ${i}${name.slice(dot)}`
+        const rel = dirRel ? `${dirRel}/${candidate}` : candidate
+        try {
+          await fs.writeFile(path.join(dir, candidate), note ? content : data, { flag: 'wx' })
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code === 'EEXIST') continue
+          throw e
+        }
+        if (note) await this.afterCreate(rel, content)
+        else this.emit({ type: 'add', path: rel })
+        return rel
+      }
+    })
+  }
+
+  /** Indexes a note that was just written as a new file, records its creation and notifies the renderer (inside the queue) */
+  private async afterCreate(rel: string, content: string): Promise<void> {
+    const { id } = await this.indexFile(rel, content)
+    this.relink()
+    const ts = this.now()
+    this.record(id, rel, 'create', ts)
+    if (content) this.record(id, rel, 'edit', ts)
+    this.emit({ type: 'add', path: rel })
   }
 
   /** Reads a note's content without recording an open event (for agent tools: the user didn't open it) */
@@ -299,15 +345,15 @@ export class Vault {
   }
 
   /**
-   * Saves a pasted image in attachments/ at the vault root, adding a number on a name clash and never overwriting.
-   * Images aren't stored in the DB and have no events. Returns the vault-relative path.
+   * Saves a pasted image or an inserted image/PDF in attachments/ at the vault root, adding a number on a name clash and never overwriting.
+   * Attachments aren't stored in the DB and have no events. Returns the vault-relative path.
    */
   saveAttachment(notePath: string, fileName: string, data: Uint8Array): Promise<string> {
     return this.exclusive(async () => {
       if (!isNotePath(normalizeRel(notePath))) throw new Error(`Not a note: ${notePath}`)
-      if (!(data instanceof Uint8Array)) throw new Error('Image data must be bytes')
+      if (!(data instanceof Uint8Array)) throw new Error('File data must be bytes')
       if (data.byteLength > MAX_ATTACHMENT_BYTES) {
-        throw new Error(`Image is too large (max ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB)`)
+        throw new Error(`File is too large (max ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB)`)
       }
       const name = attachmentFileName(fileName)
       const dot = name.lastIndexOf('.')
@@ -319,7 +365,10 @@ export class Vault {
         const candidate = i === 0 ? name : `${name.slice(0, dot)} ${i}${name.slice(dot)}`
         try {
           await fs.writeFile(path.join(dir, candidate), data, { flag: 'wx' })
-          return `${ATTACHMENTS_DIR}/${candidate}`
+          const rel = `${ATTACHMENTS_DIR}/${candidate}`
+          // PDFs are listed in the file tree (images aren't)
+          if (isPdfPath(rel)) this.emit({ type: 'add', path: rel })
+          return rel
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
         }
@@ -327,7 +376,7 @@ export class Vault {
     })
   }
 
-  /** Renames or moves a note/folder; its history follows */
+  /** Renames or moves a note, PDF or folder; a note's history follows. A PDF must stay a PDF (it isn't in the DB). */
   rename(from: string, to: string): Promise<void> {
     return this.exclusive(async () => {
       from = normalizeRel(from)
@@ -337,7 +386,9 @@ export class Vault {
       const absFrom = resolveInVault(this.root, from)
       const absTo = resolveInVault(this.root, to)
       const stat = await fs.stat(absFrom)
-      if (stat.isFile() && !isNotePath(to)) throw new Error(`Notes must be .md files: ${to}`)
+      if (stat.isFile() && isPdfPath(from)) {
+        if (!isPdfPath(to)) throw new Error(`PDFs must keep the .pdf extension: ${to}`)
+      } else if (stat.isFile() && !isNotePath(to)) throw new Error(`Notes must be .md files: ${to}`)
       if (await exists(absTo)) throw new Error(`Destination already exists: ${to}`)
       await fs.mkdir(path.dirname(absTo), { recursive: true })
       await fs.rename(absFrom, absTo)

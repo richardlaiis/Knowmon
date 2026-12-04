@@ -11,9 +11,11 @@ My Notes/                  ← the vault (the folder you chose)
 │   ├── 2026-10-05.md
 │   └── 2026-10-06.md
 ├── Books/
-│   └── Atomic Habits.md
-├── attachments/           ← pasted or dragged-in images
-│   └── Pasted image 20261020143015.png
+│   ├── Atomic Habits.md
+│   └── paper.pdf          ← added with "Add file…" in the file tree
+├── attachments/           ← pasted or dragged-in images, inserted PDFs
+│   ├── Pasted image 20261020143015.png
+│   └── paper.pdf
 └── .knowmon/              ← Knowmon's own data (hidden)
     ├── events.jsonl       ← edit history
     ├── index.db           ← index database
@@ -25,7 +27,7 @@ My Notes/                  ← the vault (the folder you chose)
 | Data           | Location                                 | Safe to delete?                      |
 | -------------- | ---------------------------------------- | ------------------------------------ |
 | Notes          | `.md` files in the vault                 | They _are_ your data                 |
-| Images         | Usually `attachments/`                   | They _are_ your data                 |
+| Images, PDFs   | Usually `attachments/`                   | They _are_ your data                 |
 | Edit history   | `.knowmon/events.jsonl`                  | **No** — it can't be recovered       |
 | Index database | `.knowmon/index.db`                      | Yes; rebuilt automatically next time |
 | Vault settings | `.knowmon/settings.json`                 | Yes; defaults are restored           |

@@ -71,6 +71,7 @@ Press `Ctrl+E` or the **Live preview / Source** button at the top right to switc
 | Horizontal rule | `---`                              |                                      |
 | Code block      | ` ```python ` … ` ``` `            | Syntax highlighted by language       |
 | Image           | `![caption](attachments/pic.png)`  | See "Images" below                   |
+| PDF             | `![](attachments/paper.pdf)`       | See "PDFs" below                     |
 | Frontmatter     | A `---` block at the top           | See [Properties](properties.md)      |
 | Table           | `\| col \| col \|` + separator row | See "Tables" below                   |
 | Math            | `$x^2$`, `$$ … $$`                 | See "Math" below                     |
@@ -161,6 +162,36 @@ If the file can't be found, you'll see a red "Image not found".
 > **Tip**: if you move images out of `attachments` yourself, update the paths in your notes.
 
 When the cursor isn't on the image's line, the syntax is replaced by the image; when it is, you see both. Source mode doesn't show images.
+
+## PDFs
+
+### Adding a PDF
+
+To add a PDF to the vault on its own, right-click a folder in the file tree (or empty space in the tree, for the vault root) and choose **Add file…**. Pick one or more PDFs or Markdown (`.md`) files: they're copied into that folder (a number is added if the name is taken; nothing is overwritten). A `.md` file becomes a normal note: it's indexed, searchable and linkable, and its history starts when you add it. If you add a single file, it opens in a new tab.
+
+To add a PDF and show it in a note at the same time, click **Insert file** above the note and pick one or more files (PDFs or images) in the dialog. Each file is copied to the `attachments/` folder at the vault root, with the same naming rules as images (a number is added if the name is taken, at most 50 MB per file), and an embed is inserted at the cursor:
+
+```markdown
+![](<../attachments/My paper.pdf>)
+```
+
+Pasting or dragging files into the editor still works for images only.
+
+### Previewing
+
+- **In the note**: the embed becomes a scrollable preview of the PDF's pages, fitted to the note's width, with the file name and page count above it. Click the file name to see the raw syntax, as with images. **Open** shows the PDF in its own tab (`Ctrl`+click: in a new tab).
+- **In a tab**: PDFs are listed in the file tree with their `.pdf` extension. Clicking one opens it in a tab, like a note (`Ctrl`+click or middle click for a new tab). The bar above the pages shows the current page and has zoom out (−), zoom in (+) and **Fit width**. You can select and copy the text of the PDF.
+- Pages are always shown as white paper, also in the dark theme.
+- Paths follow the same rules as images (relative to the note). A missing file shows a red "PDF not found".
+- You can rename, move and delete PDFs in the file tree; renaming keeps the `.pdf` extension. Notes that embed a PDF aren't updated when it moves, so update their paths yourself.
+- When you export a note to PDF, an embedded PDF appears as a small "PDF: name.pdf" box, not as its pages.
+
+### Linking to a PDF you already have
+
+- **Preview**: type `![](` and a list of the vault's PDFs appears; choosing one fills in the path relative to the note, e.g. `![](../attachments/paper.pdf)`, and the preview shows up.
+- **Link**: type `[[` and pick a PDF (marked **PDF**) to insert `[[paper.pdf]]`; `Ctrl`+click it to open the PDF in a tab. See [Links](links.md).
+
+PDF text isn't searched or used by the AI features yet.
 
 ## Exporting to PDF
 

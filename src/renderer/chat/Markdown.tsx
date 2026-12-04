@@ -101,6 +101,12 @@ export function Markdown({
         }
         case 'image':
           return <img key={i} src={assetUrl(n.rel)} alt={n.alt} title={n.alt || undefined} />
+        case 'pdf':
+          return (
+            <span key={i} className="md-pdf" title={n.rel}>
+              PDF: {n.rel.slice(n.rel.lastIndexOf('/') + 1)}
+            </span>
+          )
         case 'wikilink':
           if (!onOpenLink)
             return (

@@ -258,6 +258,13 @@ describe('parseMarkdown note mode (PDF export)', () => {
     ])
   })
 
+  it('PDF embeds in note mode become a pdf node; chat keeps the source', () => {
+    expect(parseMarkdown('See ![Paper](<../attachments/My paper.pdf>)', { note })).toEqual([
+      { t: 'p', children: [txt('See '), { t: 'pdf', rel: 'attachments/My paper.pdf' }] }
+    ])
+    expect(parseMarkdown('![](a.pdf)')).toEqual([{ t: 'p', children: [txt('![](a.pdf)')] }])
+  })
+
   it('task items get checks; ordinary items in the same list are null', () => {
     expect(parseMarkdown('- [ ] todo\n- [X] **done**\n- plain', { note })).toEqual([
       {

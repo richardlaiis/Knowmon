@@ -31,6 +31,8 @@ const api: KnowmonAPI = {
     createFolder: (path) => ipcRenderer.invoke(IPC.notesCreateFolder, path),
     saveAttachment: (notePath, fileName, data) =>
       ipcRenderer.invoke(IPC.notesSaveAttachment, notePath, fileName, data),
+    addFile: (folder, fileName, data) =>
+      ipcRenderer.invoke(IPC.notesAddFile, folder, fileName, data),
     rename: (from, to) => ipcRenderer.invoke(IPC.notesRename, from, to),
     remove: (path) => ipcRenderer.invoke(IPC.notesRemove, path),
     list: () => ipcRenderer.invoke(IPC.notesList)

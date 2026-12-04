@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { NoteSummary } from '../../shared/types'
-import { openWikilinkQuery, wikilinkAt, wikilinkOptions } from './wikilinks'
+import {
+  linkOptions,
+  openWikilinkQuery,
+  pdfLinkOptions,
+  rankPdfs,
+  wikilinkAt,
+  wikilinkOptions
+} from './wikilinks'
 
 const note = (path: string): NoteSummary => ({
   path,
@@ -55,6 +62,61 @@ describe('wikilinkOptions', () => {
   it('notes in the root have no folder description', () => {
     expect(wikilinkOptions(notes, 'Welcome')).toEqual([
       { label: 'Welcome', detail: '', text: 'Welcome' }
+    ])
+  })
+})
+
+describe('PDFs after [[', () => {
+  const pdfs = [
+    'attachments/sample.pdf',
+    'Books/Deep Work.pdf',
+    'Archive/sample.pdf',
+    'attachments/論文.pdf'
+  ]
+
+  it('rankPdfs matches the file name before the folder, and keeps every PDF for an empty query', () => {
+    expect(rankPdfs(pdfs, 'deep')).toEqual(['Books/Deep Work.pdf'])
+    expect(rankPdfs(pdfs, 'books')).toEqual(['Books/Deep Work.pdf'])
+    expect(rankPdfs(pdfs, '論文')).toEqual(['attachments/論文.pdf'])
+    expect(rankPdfs(pdfs, '').sort()).toEqual([...pdfs].sort())
+    expect(rankPdfs(pdfs, 'zzz')).toEqual([])
+  })
+
+  it('pdfLinkOptions shows the file name, marks it as a PDF and inserts the shortest unique target', () => {
+    expect(pdfLinkOptions(pdfs, 'deep')).toEqual([
+      { label: 'Deep Work.pdf', detail: 'PDF · Books', text: 'Deep Work.pdf' }
+    ])
+    const samples = pdfLinkOptions(pdfs, 'sample')
+    expect(samples.map((o) => o.text).sort()).toEqual(
+      ['attachments/sample.pdf', 'sample.pdf'].sort()
+    )
+    expect(pdfLinkOptions(['root.pdf'], '')).toEqual([
+      { label: 'root.pdf', detail: 'PDF', text: 'root.pdf' }
+    ])
+  })
+})
+
+describe('linkOptions', () => {
+  const notes = [note('Books/Atomic Habits.md'), note('Inbox/Samples to try.md')]
+  const pdfs = ['Books/sample.pdf', 'attachments/other.pdf']
+
+  it('merges notes and PDFs by match quality, so a close PDF match beats a loose note match', () => {
+    const labels = linkOptions(notes, pdfs, 'sam').map((o) => o.label)
+    // "Samples to try" (prefix) and sample.pdf (prefix) come before Atomic Habits (scattered s-a-m)
+    expect(labels.slice(0, 2).sort()).toEqual(['Samples to try', 'sample.pdf'].sort())
+    expect(labels.indexOf('sample.pdf')).toBeLessThan(labels.indexOf('Atomic Habits'))
+    expect(linkOptions(notes, pdfs, 'sample.p')[0]).toMatchObject({
+      label: 'sample.pdf',
+      type: 'pdf'
+    })
+  })
+
+  it('with no query, notes come first, then PDFs', () => {
+    expect(linkOptions(notes, pdfs, '').map((o) => o.type ?? 'note')).toEqual([
+      'note',
+      'note',
+      'pdf',
+      'pdf'
     ])
   })
 })

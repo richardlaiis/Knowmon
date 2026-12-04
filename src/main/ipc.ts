@@ -122,6 +122,9 @@ export function registerIpc(ctx: IpcContext): void {
     (_e, notePath: string, fileName: string, data: Uint8Array) =>
       requireVault().saveAttachment(notePath, fileName, data)
   )
+  ipcMain.handle(IPC.notesAddFile, (_e, folder: string, fileName: string, data: Uint8Array) =>
+    requireVault().addFile(folder, fileName, data)
+  )
   ipcMain.handle(IPC.notesRename, (_e, from: string, to: string) => requireVault().rename(from, to))
   ipcMain.handle(IPC.notesRemove, (_e, path: string) => requireVault().remove(path))
   ipcMain.handle(IPC.notesList, () => requireVault().list())

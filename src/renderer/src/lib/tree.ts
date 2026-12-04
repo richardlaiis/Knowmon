@@ -21,24 +21,35 @@ export function findNode(root: TreeNode, path: string): TreeNode | null {
   return null
 }
 
+/** Paths of every file (notes and PDFs) in the tree */
+export function filePaths(root: TreeNode): string[] {
+  if (root.kind === 'file') return [root.path]
+  return (root.children ?? []).flatMap(filePaths)
+}
+
 /** A note or folder in the file tree whose name is being entered and that doesn't exist yet */
 export interface NewItem {
   folder: string
   kind: TreeNode['kind']
 }
 
-/** Checks a name entered by the user; files get .md appended automatically */
-function entryName(kind: TreeNode['kind'], input: string): string {
+export function isPdfFile(path: string): boolean {
+  return path.toLowerCase().endsWith('.pdf')
+}
+
+/** Checks a name entered by the user; files get their extension (.md, or .pdf for PDFs) appended automatically */
+function entryName(kind: TreeNode['kind'], input: string, ext = '.md'): string {
   const name = input.trim()
   if (!name || name.includes('/') || name.includes('\\') || name.startsWith('.')) {
     throw new Error('Name must not be empty, contain slashes, or start with "."')
   }
-  return kind === 'file' && !name.toLowerCase().endsWith('.md') ? `${name}.md` : name
+  return kind === 'file' && !name.toLowerCase().endsWith(ext) ? `${name}${ext}` : name
 }
 
-/** The full path after the user enters a new name; files get .md appended automatically */
+/** The full path after the user enters a new name; notes get .md appended automatically, PDFs .pdf */
 export function renamedPath(node: Pick<TreeNode, 'path' | 'kind'>, newName: string): string {
-  return joinPath(parentOf(node.path), entryName(node.kind, newName))
+  const ext = node.kind === 'file' && isPdfFile(node.path) ? '.pdf' : '.md'
+  return joinPath(parentOf(node.path), entryName(node.kind, newName, ext))
 }
 
 /** The path for a new item with the user's name; throws if the folder already has an item with that name (case-insensitive) */
@@ -69,6 +80,7 @@ export function isWithin(path: string, target: string): boolean {
   return path === target || path.startsWith(target + '/')
 }
 
+/** Notes are shown without .md; PDFs keep their extension so they stand out */
 export function displayName(node: TreeNode): string {
   return node.kind === 'file' ? node.name.replace(/\.md$/i, '') : node.name
 }

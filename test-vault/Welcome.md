@@ -22,3 +22,9 @@ This is the sample vault. It's a small but realistic knowledge base: about seven
 - [ ] Ask the AI: "What did I do from 2026-10-14 to 2026-10-21?"
 - [ ] Ask the Agent to compare [[Atomic Habits]] and [[Deep Work]] in a new note.
 - [x] Open the sample vault
+- [ ] [[Thinking in Systems]]
+
+![](Thinking in Systems.pdf)
+[[Thinking in Systems.pdf]]
+![](attachments/L5-2-1.pdf)
+

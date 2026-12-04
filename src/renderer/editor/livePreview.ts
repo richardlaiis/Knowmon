@@ -20,8 +20,9 @@ import {
 } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import type { SyntaxNode } from '@lezer/common'
-import { resolveImageSrc } from '../../shared/assets'
+import { resolveEmbedSrc } from '../../shared/assets'
 import { ImageWidget, notePath } from './images'
+import { PdfEmbedWidget } from './pdfEmbed'
 import { MathWidget, blockMath } from './math'
 import { mathMarkdown, mathSource } from './mathSyntax'
 import { WIKILINK, frontmatterEnd, splitWikilink } from './syntax'
@@ -230,15 +231,16 @@ export function buildDecorations(
           return
         }
         case 'Image': {
-          // ![alt](relative path): replaced whole by the image when the cursor isn't on it; when it is, the image follows the raw syntax
+          // ![alt](relative path): replaced whole by the image (or PDF preview) when the cursor isn't on it; when it is, the preview follows the raw syntax
           // ![[x]] has no URL (handled as a wikilink); URLs and absolute paths aren't rendered
           const url = children(node, 'URL')[0]
           if (!url || inWikilink(ref.from, ref.to)) return
-          const rel = resolveImageSrc(note, doc.sliceString(url.from, url.to))
-          if (rel === null) return
+          const embed = resolveEmbedSrc(note, doc.sliceString(url.from, url.to))
+          if (embed === null) return
           const marks = children(node, 'LinkMark')
           const alt = marks.length >= 2 ? doc.sliceString(marks[0].to, marks[1].from) : ''
-          const widget = new ImageWidget(rel, alt)
+          const widget =
+            embed.kind === 'pdf' ? new PdfEmbedWidget(embed.rel) : new ImageWidget(embed.rel, alt)
           if (touches(ref.from, ref.to)) {
             decos.push(Decoration.widget({ widget, side: 1 }).range(ref.to))
           } else {

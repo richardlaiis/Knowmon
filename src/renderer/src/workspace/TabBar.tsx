@@ -4,11 +4,12 @@ import {
   CloseIcon,
   GraphIcon,
   NoteIcon,
+  PdfIcon,
   PlusIcon,
   SidebarIcon,
   TimelineIcon
 } from '../components/icons'
-import { tabTitle, type Tab } from './tabs'
+import { isFileTab, tabTitle, type Tab } from './tabs'
 
 /** MIME type for dragging tabs, distinct from file tree drags */
 const DRAG_TYPE = 'application/x-knowmon-tab'
@@ -77,9 +78,7 @@ export function TabBar(props: TabBarProps): React.JSX.Element {
               role="tab"
               aria-selected={active}
               className={classes.join(' ')}
-              title={
-                tab.kind === 'note' ? tab.path : tab.kind === 'graph' ? 'Graph view' : 'Timeline'
-              }
+              title={isFileTab(tab) ? tab.path : tab.kind === 'graph' ? 'Graph view' : 'Timeline'}
               draggable
               onClick={() => props.onActivate(tab.id)}
               onMouseDown={(e) => e.button === 1 && e.preventDefault()}
@@ -147,6 +146,13 @@ export function TabBar(props: TabBarProps): React.JSX.Element {
 }
 
 function TabIcon({ kind }: { kind: Tab['kind'] }): React.JSX.Element {
-  const C = kind === 'graph' ? GraphIcon : kind === 'timeline' ? TimelineIcon : NoteIcon
+  const C =
+    kind === 'graph'
+      ? GraphIcon
+      : kind === 'timeline'
+        ? TimelineIcon
+        : kind === 'pdf'
+          ? PdfIcon
+          : NoteIcon
   return <C size={14} className="tab-icon" />
 }

@@ -1,6 +1,7 @@
 // chokidar is used only as a "something changed" trigger; the actual changes come from Vault.reconcile
 import { watch } from 'chokidar'
 import type { VaultChange } from '../../shared/types'
+import { isPdfPath } from '../../shared/assets'
 import { isIgnored, toRel } from './paths'
 
 export interface Watcher {
@@ -9,7 +10,7 @@ export interface Watcher {
 
 /**
  * Watches the vault and calls onSettled once changes have stopped for debounceMs.
- * Folder additions/deletions don't show up in reconcile's results, so they're passed along directly.
+ * Folder and PDF additions/deletions don't show up in reconcile's results (it only knows notes), so they're passed along directly.
  */
 export function watchVault(
   root: string,
@@ -27,6 +28,9 @@ export function watchVault(
   watcher.on('all', (event, p) => {
     if (event === 'addDir') dirChanges.push({ type: 'add', path: toRel(root, p) })
     if (event === 'unlinkDir') dirChanges.push({ type: 'unlink', path: toRel(root, p) })
+    if ((event === 'add' || event === 'change' || event === 'unlink') && isPdfPath(p)) {
+      dirChanges.push({ type: event, path: toRel(root, p) })
+    }
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => {
       timer = null

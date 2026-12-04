@@ -45,7 +45,7 @@ Check that:
 - It's not a web address or an absolute path.
 - You're not in source mode (`Ctrl+E`).
 
-A red "Image not found" means the syntax is fine but the file wasn't found.
+A red "Image not found" means the syntax is fine but the file wasn't found. The same rules apply to embedded PDFs (`![](paper.pdf)`), which show "PDF not found" instead.
 
 ### Tables aren't rendered
 

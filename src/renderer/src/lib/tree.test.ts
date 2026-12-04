@@ -8,6 +8,7 @@ import {
   parentOf,
   newItemPath,
   remapPath,
+  filePaths,
   renamedPath,
   type NewItem
 } from './tree'
@@ -54,6 +55,34 @@ describe('tree helpers', () => {
     expect(() => newItemPath(tree, file(''), '  ')).toThrow()
     expect(() => newItemPath(tree, folder(''), 'a/b')).toThrow()
     expect(() => newItemPath(tree, file(''), '.hidden')).toThrow()
+  })
+
+  it('renamedPath keeps a PDF a PDF', () => {
+    expect(renamedPath({ path: 'attachments/a.pdf', kind: 'file' }, 'Paper')).toBe(
+      'attachments/Paper.pdf'
+    )
+    expect(renamedPath({ path: 'attachments/a.pdf', kind: 'file' }, 'Paper.PDF')).toBe(
+      'attachments/Paper.PDF'
+    )
+  })
+
+  it('filePaths lists notes and PDFs, not folders', () => {
+    expect(
+      filePaths({
+        name: 'v',
+        path: '',
+        kind: 'folder',
+        children: [
+          {
+            name: 'a',
+            path: 'a',
+            kind: 'folder',
+            children: [{ name: 'x.pdf', path: 'a/x.pdf', kind: 'file' }]
+          },
+          { name: 'b.md', path: 'b.md', kind: 'file' }
+        ]
+      })
+    ).toEqual(['a/x.pdf', 'b.md'])
   })
 
   it('renamedPath keeps the folder and appends .md', () => {

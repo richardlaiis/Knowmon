@@ -329,10 +329,17 @@ export interface KnowmonAPI {
     create(path: string): Promise<void>
     createFolder(path: string): Promise<void>
     /**
-     * Saves an image pasted or dropped into a note (in attachments/ at the vault root), adding a number on a name clash and never overwriting.
-     * Returns the vault-relative path it was saved to. (Added with the user's approval, 2026-10-20.)
+     * Saves an image pasted or dropped into a note, or an image or PDF chosen with "Insert file" (in attachments/ at the vault root),
+     * adding a number on a name clash and never overwriting. Returns the vault-relative path it was saved to.
+     * (Added with the user's approval, 2026-10-20; PDFs accepted since 2026-12-04, also approved.)
      */
     saveAttachment(notePath: string, fileName: string, data: Uint8Array): Promise<string>
+    /**
+     * Copies a PDF or a Markdown note into a vault folder ('' = the root), from "Add file…" in the file tree.
+     * A number is added on a name clash, never overwriting; a note is indexed as a new note. Returns the vault-relative path.
+     * (Added with the user's approval, 2026-12-04.)
+     */
+    addFile(folder: string, fileName: string, data: Uint8Array): Promise<string>
     rename(from: string, to: string): Promise<void>
     remove(path: string): Promise<void>
     list(): Promise<NoteSummary[]>

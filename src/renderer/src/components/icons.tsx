@@ -43,6 +43,16 @@ export function NoteIcon(props: IconProps): React.JSX.Element {
   )
 }
 
+/** A PDF in the file tree: the note outline with a page-corner fold and a "binding" bar across the middle */
+export function PdfIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Icon {...props}>
+      <path d={NOTE_OUTLINE} />
+      <path d="M14 3v5h5M7 12h10v5H7z" />
+    </Icon>
+  )
+}
+
 export function NewNoteIcon(props: IconProps): React.JSX.Element {
   return (
     <Icon {...props}>

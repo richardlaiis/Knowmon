@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TreeNode } from '../../../shared/types'
-import { displayName, movedInto, parentOf, type NewItem } from '../lib/tree'
-import { ChevronIcon, FolderIcon, FolderOpenIcon, NoteIcon } from './icons'
+import { displayName, isPdfFile, movedInto, parentOf, type NewItem } from '../lib/tree'
+import { ChevronIcon, FolderIcon, FolderOpenIcon, NoteIcon, PdfIcon } from './icons'
 import { wantsNewTab } from '../workspace/tabs'
 
 /** MIME type for drags inside the file tree, distinct from files dragged in from outside */
@@ -26,6 +26,8 @@ export interface FileTreeProps {
   onRemove: (node: TreeNode) => void
   /** Moves from into folder ('' is the vault root) */
   onMove: (from: string, folder: string) => void
+  /** "Add file…": copies PDFs and .md notes chosen in the system dialog into folder ('' is the vault root) */
+  onAddFiles: (folder: string, files: File[]) => void
 }
 
 interface Menu {
@@ -37,6 +39,9 @@ interface Menu {
 export function FileTree(props: FileTreeProps): React.JSX.Element {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<Menu | null>(null)
+  // "Add file…": the folder the chosen files go into, and the hidden file input that opens the system dialog
+  const addTarget = useRef('')
+  const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!menu) return
@@ -179,7 +184,7 @@ export function FileTree(props: FileTreeProps): React.JSX.Element {
           }}
           title={node.path}
         >
-          <TreeIcon folder={isFolder} open={open} />
+          <TreeIcon folder={isFolder} open={open} pdf={!isFolder && isPdfFile(node.path)} />
           {props.renaming === node.path ? (
             <RenameInput
               initial={displayName(node)}
@@ -239,6 +244,15 @@ export function FileTree(props: FileTreeProps): React.JSX.Element {
           >
             New folder
           </button>
+          <button
+            onClick={() => {
+              addTarget.current =
+                menu.node.kind === 'folder' ? menu.node.path : parentOf(menu.node.path)
+              fileInput.current?.click()
+            }}
+          >
+            Add file…
+          </button>
           {menu.node.path !== '' && (
             <>
               <button onClick={() => props.onStartRename(menu.node.path)}>Rename</button>
@@ -249,6 +263,19 @@ export function FileTree(props: FileTreeProps): React.JSX.Element {
           )}
         </div>
       )}
+      <input
+        ref={fileInput}
+        type="file"
+        multiple
+        accept=".pdf,.md,application/pdf,text/markdown"
+        hidden
+        onChange={(e) => {
+          const files = [...(e.currentTarget.files ?? [])]
+          // Reset so choosing the same file again fires change again
+          e.currentTarget.value = ''
+          if (files.length) props.onAddFiles(addTarget.current, files)
+        }}
+      />
     </div>
   )
 }
@@ -291,7 +318,15 @@ function RenameInput({
 }
 
 /** Folder: a rotatable chevron + folder icon; note: space for the chevron + note icon */
-function TreeIcon({ folder, open }: { folder: boolean; open: boolean }): React.JSX.Element {
+function TreeIcon({
+  folder,
+  open,
+  pdf = false
+}: {
+  folder: boolean
+  open: boolean
+  pdf?: boolean
+}): React.JSX.Element {
   return (
     <span className="tree-icon">
       {folder ? (
@@ -305,6 +340,8 @@ function TreeIcon({ folder, open }: { folder: boolean; open: boolean }): React.J
         ) : (
           <FolderIcon size={16} />
         )
+      ) : pdf ? (
+        <PdfIcon size={16} />
       ) : (
         <NoteIcon size={16} />
       )}

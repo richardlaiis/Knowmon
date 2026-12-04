@@ -35,6 +35,17 @@ export function fuzzyScore(query: string, text: string): number | null {
 }
 
 /**
+ * The score of a file for query: a match in its name (a note's title, a PDF's file name) counts 500 more than one in its path;
+ * null when neither matches. Shared by notes and PDFs, so [[ suggestions of both can be merged by score.
+ */
+export function nameOrPathScore(query: string, name: string, path: string): number | null {
+  const byName = fuzzyScore(query, name)
+  const byPath = fuzzyScore(query, path)
+  if (byName === null && byPath === null) return null
+  return Math.max(byName === null ? -Infinity : byName + 500, byPath ?? -Infinity)
+}
+
+/**
  * Sorts notes by query: titles take precedence over paths; with an empty query, recently opened notes come first, then by modification time.
  * recent holds recently opened paths, most recent first.
  */
@@ -55,10 +66,8 @@ export function rankNotes(
   }
   const scored: { note: NoteSummary; score: number }[] = []
   for (const note of notes) {
-    const byTitle = fuzzyScore(query, note.title)
-    const byPath = fuzzyScore(query, note.path.replace(/\.md$/i, ''))
-    if (byTitle === null && byPath === null) continue
-    const score = Math.max(byTitle === null ? -Infinity : byTitle + 500, byPath ?? -Infinity)
+    const score = nameOrPathScore(query, note.title, note.path.replace(/\.md$/i, ''))
+    if (score === null) continue
     scored.push({ note, score: score + (recency.has(note.path) ? 5 : 0) })
   }
   return scored

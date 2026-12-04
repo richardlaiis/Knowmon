@@ -10,6 +10,7 @@ import {
   toggleTask
 } from './livePreview'
 import { ImageWidget, notePath } from './images'
+import { PdfEmbedWidget } from './pdfEmbed'
 
 /** Builds a state with ‸ marking the cursor, making sure the whole document is parsed */
 function stateOf(src: string, path = 'note.md'): EditorState {
@@ -250,6 +251,33 @@ describe('toggleTask', () => {
     expect(toggleTask(doc, 2)).toEqual({ from: 3, to: 4, insert: 'x' })
     expect(toggleTask(doc, 10)).toEqual({ from: 11, to: 12, insert: ' ' })
     expect(toggleTask(doc, 0)).toBeNull()
+  })
+})
+
+describe('PDF embeds', () => {
+  function pdfs(src: string, path?: string): { path: string; replaced: string }[] {
+    const state = stateOf(src, path)
+    const out: { path: string; replaced: string }[] = []
+    buildDecorations(state).between(0, state.doc.length, (from, to, d) => {
+      const w = (d.spec as { widget?: unknown }).widget
+      if (w instanceof PdfEmbedWidget)
+        out.push({ path: w.path, replaced: state.doc.sliceString(from, to) })
+      else if (w instanceof ImageWidget) throw new Error('A PDF must not become an image widget')
+    })
+    return out
+  }
+
+  it('![](x.pdf) becomes a PDF preview, replacing the syntax unless the cursor is on it', () => {
+    expect(pdfs('![](../attachments/Paper.pdf)\n‸', 'Journal/a.md')).toEqual([
+      { path: 'attachments/Paper.pdf', replaced: '![](../attachments/Paper.pdf)' }
+    ])
+    expect(pdfs('![](Pa‸per.pdf)')).toEqual([{ path: 'Paper.pdf', replaced: '' }])
+    expect(pdfs('![](https://example.com/a.pdf)\n‸')).toEqual([])
+  })
+
+  it('equal widgets compare equal, so CodeMirror keeps the loaded preview', () => {
+    expect(new PdfEmbedWidget('a.pdf').eq(new PdfEmbedWidget('a.pdf'))).toBe(true)
+    expect(new PdfEmbedWidget('a.pdf').eq(new PdfEmbedWidget('b.pdf'))).toBe(false)
   })
 })
 

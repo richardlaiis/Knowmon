@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  assetMime,
   assetPathFromUrl,
   assetUrl,
   attachmentFileName,
+  embedMarkdown,
   imageMarkdown,
+  importFileName,
+  isPdfPath,
+  pdfjsAssetFromUrl,
+  resolveEmbedSrc,
   imageMime,
   pastedImageName,
   relativeToNote,
@@ -85,6 +91,22 @@ describe('image paths', () => {
     expect(pastedImageName('screenshot', 'image/png', d)).toBe('screenshot.png')
   })
 
+  it('importFileName accepts only PDFs and .md notes, cleaned like attachments', () => {
+    expect(importFileName('C:\\Users\\me\\Paper #2.PDF')).toBe('Paper -2.PDF')
+    expect(importFileName('/home/me/讀書筆記.md')).toBe('讀書筆記.md')
+    expect(() => importFileName('x.png')).toThrow()
+    expect(() => importFileName('x.txt')).toThrow()
+    expect(() => importFileName('.md')).toThrow()
+    expect(() => importFileName('')).toThrow()
+  })
+
+  it('attachmentFileName accepts PDFs and rejects other non-images', () => {
+    expect(attachmentFileName('論文 v2.PDF')).toBe('論文 v2.PDF')
+    expect(attachmentFileName('/home/u/Downloads/a#1.pdf')).toBe('a-1.pdf')
+    expect(() => attachmentFileName('x.docx')).toThrow()
+    expect(() => attachmentFileName('.pdf')).toThrow()
+  })
+
   it('attachmentFileName cleans the name and rejects non-images', () => {
     expect(attachmentFileName('../../etc/x.png')).toBe('x.png')
     expect(attachmentFileName('C:\\tmp\\a.png')).toBe('a.png')
@@ -93,5 +115,63 @@ describe('image paths', () => {
     expect(() => attachmentFileName('x.md')).toThrow()
     expect(() => attachmentFileName('.png')).toThrow()
     expect(() => attachmentFileName('')).toThrow()
+  })
+})
+
+describe('PDF paths', () => {
+  it('isPdfPath and assetMime go by the extension', () => {
+    expect(isPdfPath('attachments/A.PDF')).toBe(true)
+    expect(isPdfPath('a.pdf.md')).toBe(false)
+    expect(assetMime('x.pdf')).toBe('application/pdf')
+    expect(assetMime('x.png')).toBe('image/png')
+    expect(assetMime('x.md')).toBeNull()
+  })
+
+  it('resolveEmbedSrc tells images and PDFs apart, with the same path rules', () => {
+    expect(resolveEmbedSrc('Journal/a.md', '../attachments/x.pdf')).toEqual({
+      rel: 'attachments/x.pdf',
+      kind: 'pdf'
+    })
+    expect(resolveEmbedSrc('a.md', '<My paper (1).pdf>')).toEqual({
+      rel: 'My paper (1).pdf',
+      kind: 'pdf'
+    })
+    expect(resolveEmbedSrc('a.md', 'x.png')).toEqual({ rel: 'x.png', kind: 'image' })
+    expect(resolveEmbedSrc('a.md', 'https://example.com/x.pdf')).toBeNull()
+    expect(resolveEmbedSrc('Journal/a.md', '../../x.pdf')).toBeNull()
+    expect(resolveEmbedSrc('a.md', '.hidden/x.pdf')).toBeNull()
+    expect(resolveEmbedSrc('a.md', 'x.docx')).toBeNull()
+    // resolveImageSrc stays image-only
+    expect(resolveImageSrc('a.md', 'x.pdf')).toBeNull()
+  })
+
+  it('embedMarkdown for a PDF parses back to the same file', () => {
+    const md = embedMarkdown('Journal/a.md', 'attachments/My paper.pdf')
+    expect(md).toBe('![](<../attachments/My paper.pdf>)')
+    expect(resolveEmbedSrc('Journal/a.md', /^!\[\]\((.*)\)$/.exec(md)![1])?.rel).toBe(
+      'attachments/My paper.pdf'
+    )
+  })
+
+  it('pdfjsAssetFromUrl allows only files directly inside the pdf.js data folders', () => {
+    expect(pdfjsAssetFromUrl('knowmon-asset://pdfjs/cmaps/UniCNS-UCS2-H.bcmap')).toEqual({
+      file: 'cmaps/UniCNS-UCS2-H.bcmap',
+      mime: 'application/octet-stream'
+    })
+    expect(pdfjsAssetFromUrl('knowmon-asset://pdfjs/wasm/openjpeg.wasm')?.mime).toBe(
+      'application/wasm'
+    )
+    expect(pdfjsAssetFromUrl('knowmon-asset://pdfjs/wasm/openjpeg_nowasm_fallback.js')?.mime).toBe(
+      'text/javascript'
+    )
+    expect(pdfjsAssetFromUrl('knowmon-asset://pdfjs/standard_fonts/FoxitSans.pfb?x=1')?.file).toBe(
+      'standard_fonts/FoxitSans.pfb'
+    )
+    expect(pdfjsAssetFromUrl('knowmon-asset://pdfjs/build/pdf.mjs')).toBeNull()
+    expect(pdfjsAssetFromUrl('knowmon-asset://pdfjs/cmaps/../package.json')).toBeNull()
+    expect(pdfjsAssetFromUrl('knowmon-asset://pdfjs/cmaps/..')).toBeNull()
+    expect(pdfjsAssetFromUrl('knowmon-asset://pdfjs/cmaps/a/b.bcmap')).toBeNull()
+    expect(pdfjsAssetFromUrl('knowmon-asset://pdfjs/cmaps/x.json')).toBeNull()
+    expect(pdfjsAssetFromUrl('knowmon-asset://vault/cmaps/x.bcmap')).toBeNull()
   })
 })

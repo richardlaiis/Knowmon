@@ -1,7 +1,7 @@
 // One note tab: its own editor and the external-change notice. The file is read the first time the tab is shown, after which it stays mounted (hidden).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { NoteSummary, VaultChange } from '../../../shared/types'
-import { Editor, type Autosave } from '../../editor'
+import { Editor, type Autosave, type EditorHandle } from '../../editor'
 
 export interface NotePaneProps {
   path: string
@@ -11,8 +11,12 @@ export interface NotePaneProps {
   /** While an in-app create/rename/delete is in progress, ignore the watcher's echo */
   isLocalOp: () => boolean
   getNotes: () => Promise<NoteSummary[]>
+  /** The vault's PDFs, for [[ and ![]( autocompletion */
+  getPdfs: () => readonly string[]
   onTogglePreview: () => void
   onOpenLink: (target: string, newTab: boolean) => void
+  /** Opens a vault file (a PDF from its inline preview) */
+  onOpenFile: (path: string, newTab: boolean) => void
   onError: (e: unknown) => void
   /** Summarizes this note (only the selection when there is one) */
   onSummarize: () => void
@@ -86,6 +90,10 @@ export function NotePane(props: NotePaneProps): React.JSX.Element {
     })
   }, [isLoaded, autosave, isLocalOp, load])
 
+  // "Insert file": the system file dialog (images and PDFs); the files go to attachments/ and are inserted at the cursor
+  const editor = useRef<EditorHandle | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+
   // Ctrl/Cmd+P: only keys that change after mounting count, and only the active tab exports
   const exportNow = useRef<() => void>(() => {})
   useEffect(() => {
@@ -128,6 +136,27 @@ export function NotePane(props: NotePaneProps): React.JSX.Element {
         <span className="note-path">{path.replace(/\.md$/i, '')}</span>
         <button
           className="mode-toggle"
+          onClick={() => fileInput.current?.click()}
+          disabled={!loaded}
+          title="Insert images or PDFs (copied into attachments/)"
+        >
+          Insert file
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          accept="image/*,.pdf,application/pdf"
+          hidden
+          onChange={(e) => {
+            const files = [...(e.currentTarget.files ?? [])]
+            // Reset so choosing the same file again fires change again
+            e.currentTarget.value = ''
+            if (files.length) void editor.current?.insertFiles(files)
+          }}
+        />
+        <button
+          className="mode-toggle"
           onClick={props.onSummarize}
           title="Summarize this note, or the selected text (Ctrl+Shift+S)"
         >
@@ -162,10 +191,13 @@ export function NotePane(props: NotePaneProps): React.JSX.Element {
           onSave={() => void autosave.flush()}
           livePreview={preview}
           getNotes={props.getNotes}
+          getPdfs={props.getPdfs}
           onOpenLink={props.onOpenLink}
           onSelectionChange={(text) => props.onSelectionChange(pathRef.current, text)}
           reveal={props.reveal}
           saveAttachment={window.api.notes.saveAttachment}
+          onOpenFile={props.onOpenFile}
+          handle={editor}
           onError={onError}
         />
       )}

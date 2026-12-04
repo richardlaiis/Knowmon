@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useImperativeHandle, useRef } from 'react'
 import { basicSetup } from 'codemirror'
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import type { NoteSummary } from '../../shared/types'
-import { imagePaste, notePath } from './images'
+import { embedComplete } from './embedComplete'
+import { imagePaste, insertAttachments, notePath } from './images'
+import { openFile } from './pdfEmbed'
 import { livePreview, markdownSupport } from './livePreview'
 import { wikilinks } from './wikilinks'
 
@@ -19,6 +21,8 @@ export interface EditorProps {
   livePreview: boolean
   /** Note list for [[ autocompletion */
   getNotes: () => Promise<NoteSummary[]>
+  /** Vault-relative paths of the vault's PDFs, for [[ and ![]( autocompletion */
+  getPdfs?: () => readonly string[]
   /** Ctrl/Cmd+click on a wikilink */
   onOpenLink: (target: string, newTab: boolean) => void
   /** Whether this tab is the current one; it takes focus when switched back to (hidden tabs don't steal focus) */
@@ -27,9 +31,18 @@ export interface EditorProps {
   onSelectionChange?: (text: string) => void
   /** Scrolls to this line and puts the cursor at its start; jumps again when n changes (even for the same line) */
   reveal?: { line: number; n: number } | null
-  /** Saves a pasted or dropped image and returns its vault-relative path */
+  /** Saves a pasted or dropped image, or an inserted file, and returns its vault-relative path */
   saveAttachment: (notePath: string, fileName: string, data: Uint8Array) => Promise<string>
+  /** Opens a vault file (a PDF from its inline preview) in a tab */
+  onOpenFile?: (path: string, newTab: boolean) => void
+  /** Filled with the editor's commands for the pane around it */
+  handle?: React.Ref<EditorHandle>
   onError: (e: unknown) => void
+}
+
+export interface EditorHandle {
+  /** Saves the files to attachments/ and inserts ![](…) for each at the cursor */
+  insertFiles(files: File[]): Promise<void>
 }
 
 const previewMode = new Compartment()
@@ -44,11 +57,14 @@ export function Editor({
   onSave,
   livePreview: preview,
   getNotes,
+  getPdfs,
   onOpenLink,
   active = true,
   onSelectionChange,
   reveal = null,
   saveAttachment,
+  onOpenFile,
+  handle,
   onError
 }: EditorProps): React.JSX.Element {
   const host = useRef<HTMLDivElement>(null)
@@ -58,9 +74,11 @@ export function Editor({
     onChange,
     onSave,
     getNotes,
+    getPdfs,
     onOpenLink,
     onSelectionChange,
     saveAttachment,
+    onOpenFile,
     onError
   })
   const previewRef = useRef(preview)
@@ -76,12 +94,32 @@ export function Editor({
       onChange,
       onSave,
       getNotes,
+      getPdfs,
       onOpenLink,
       onSelectionChange,
       saveAttachment,
+      onOpenFile,
       onError
     }
   })
+
+  const attachmentOpts = useRef({
+    save: (note: string, name: string, data: Uint8Array) =>
+      callbacks.current.saveAttachment(note, name, data),
+    onError: (e: unknown) => callbacks.current.onError(e)
+  })
+  useImperativeHandle(
+    handle,
+    () => ({
+      insertFiles: async (files) => {
+        const v = view.current
+        if (!v) return
+        await insertAttachments(v, files, null, attachmentOpts.current)
+        v.focus()
+      }
+    }),
+    []
+  )
 
   // On rename only the path is updated (images re-resolved), without rebuilding the editor
   useEffect(() => {
@@ -125,12 +163,12 @@ export function Editor({
           markdownSupport(),
           previewMode.of(previewExtension(previewRef.current)),
           pathConf.of(notePath.of(pathRef.current)),
-          imagePaste({
-            save: (...args) => callbacks.current.saveAttachment(...args),
-            onError: (e) => callbacks.current.onError(e)
-          }),
+          imagePaste(attachmentOpts.current),
+          embedComplete(() => callbacks.current.getPdfs?.() ?? []),
+          openFile.of((p, newTab) => callbacks.current.onOpenFile?.(p, newTab)),
           wikilinks({
             getNotes: () => callbacks.current.getNotes(),
+            getPdfs: () => callbacks.current.getPdfs?.() ?? [],
             onOpen: (target, newTab) => callbacks.current.onOpenLink(target, newTab)
           }),
           EditorView.lineWrapping,

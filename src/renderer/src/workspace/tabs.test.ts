@@ -6,6 +6,7 @@ import {
   closeTab,
   cycle,
   emptyTabs,
+  findNoteTab,
   moveTab,
   openView,
   openNote,
@@ -25,7 +26,7 @@ function ids(): () => string {
 
 /** Shorthand: lists the tab contents, with * on the current tab */
 function show(s: TabsState): string[] {
-  return s.tabs.map((t) => (t.kind === 'note' ? t.path : t.kind) + (t.id === s.activeId ? '*' : ''))
+  return s.tabs.map((t) => ('path' in t ? t.path : t.kind) + (t.id === s.activeId ? '*' : ''))
 }
 
 function build(...paths: string[]): TabsState {
@@ -221,5 +222,51 @@ describe('wantsNewTab', () => {
     expect(wantsNewTab({ ctrlKey: false, metaKey: true, button: 0 })).toBe(true)
     expect(wantsNewTab({ ctrlKey: false, metaKey: false, button: 1 })).toBe(true)
     expect(wantsNewTab({ ctrlKey: false, metaKey: false, button: 0 })).toBe(false)
+  })
+})
+
+describe('PDF tabs', () => {
+  it('a .pdf path opens a pdf tab, with the same replace / new-tab / switch rules as notes', () => {
+    const id = ids()
+    let s = openNote(emptyTabs, 'a.md', false, id)
+    s = openNote(s, 'attachments/Paper.PDF', false, id)
+    expect(s.tabs).toEqual([{ id: 'id2', kind: 'pdf', path: 'attachments/Paper.PDF' }])
+    s = openNote(s, 'a.md', true, id)
+    expect(show(s)).toEqual(['attachments/Paper.PDF', 'a.md*'])
+    s = openNote(s, 'attachments/Paper.PDF', false, id)
+    expect(show(s)).toEqual(['attachments/Paper.PDF*', 'a.md'])
+    expect(findNoteTab(s, 'attachments/Paper.PDF')?.kind).toBe('pdf')
+    // Replacing a PDF tab with a note gives a note tab
+    s = openNote(s, 'b.md', false, id)
+    expect(s.tabs.map((t) => t.kind)).toEqual(['note', 'note'])
+  })
+
+  it('tabTitle keeps the .pdf extension', () => {
+    expect(tabTitle({ id: 'x', kind: 'pdf', path: 'a/Paper.pdf' })).toBe('Paper.pdf')
+  })
+
+  it('renaming and deleting follow PDFs like notes', () => {
+    let s = build('attachments/a.pdf', 'x.md')
+    s = renamePaths(s, 'attachments', 'files')
+    expect(show(s)).toEqual(['files/a.pdf', 'x.md*'])
+    s = removePaths(s, 'files/a.pdf')
+    expect(show(s)).toEqual(['x.md*'])
+  })
+
+  it('PDF tabs are saved and restored; missing PDFs are skipped', () => {
+    const s = build('a.pdf', 'b.md', 'gone.pdf')
+    const saved = serializeTabs(s)
+    expect(saved.tabs).toEqual([
+      { kind: 'pdf', path: 'a.pdf' },
+      { kind: 'note', path: 'b.md' },
+      { kind: 'pdf', path: 'gone.pdf' }
+    ])
+    const restored = restoreTabs(saved, (p) => p !== 'gone.pdf', ids())
+    expect(show(restored)).toEqual(['a.pdf', 'b.md*'])
+    // The kind comes from the path, not from what was saved
+    expect(
+      restoreTabs({ tabs: [{ kind: 'note', path: 'c.pdf' }], active: 0 }, () => true, ids()).tabs[0]
+        .kind
+    ).toBe('pdf')
   })
 })

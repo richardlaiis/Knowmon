@@ -1195,6 +1195,24 @@ body.resizing canvas {
   color: var(--muted);
 }
 
+/* PDFs in [[ and ![]( suggestions (type 'pdf', editor/wikilinks.ts, embedComplete.ts): a small "PDF" badge */
+.cm-tooltip-autocomplete .cm-completionIcon-pdf {
+  width: auto;
+  padding: 0;
+  margin-right: 6px;
+  opacity: 1;
+}
+
+.cm-tooltip-autocomplete .cm-completionIcon-pdf::after {
+  content: 'PDF';
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-size: 0.7em;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 /* ---- Live Markdown rendering (src/renderer/editor/livePreview.ts) ---- */
 
 .cm-editor .cm-line.cm-lp-h1 {
@@ -1326,6 +1344,178 @@ body.resizing canvas {
 .cm-editor .cm-lp-image-missing {
   color: var(--danger);
   font-size: 0.88em;
+}
+
+/* PDF preview in notes (editor/pdfEmbed.ts, pdf/PdfEmbed.tsx) */
+.cm-editor .cm-lp-pdf {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.cm-editor .cm-lp-pdf-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  cursor: text;
+}
+
+.cm-editor .cm-lp-pdf-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-editor .cm-lp-pdf-pages {
+  flex: 1;
+  min-height: 0;
+}
+
+/* PDF viewer (pdf/PdfPages.tsx), in notes and in PDF tabs */
+.pdf-pages {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  /* Not align-items: center: a page wider than the view would overflow to the left, out of scroll reach */
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  background: var(--bg-side);
+  /* Zoomed-in pages scroll inside; they must not widen the pane (and squeeze the side panel) */
+  contain: inline-size;
+  min-width: 0;
+}
+
+/* Pages are always white paper, in both themes */
+.pdf-page {
+  position: relative;
+  flex-shrink: 0;
+  /* Centered while narrower than the view; auto margins drop to 0 when wider, so nothing is cut off */
+  margin-inline: auto;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+.pdf-page canvas {
+  display: block;
+}
+
+.pdf-tab-pages {
+  flex: 1;
+  min-height: 0;
+}
+
+.pdf-pane {
+  min-width: 0;
+}
+
+.pdf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 20px 8px 28px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.pdf-page-count {
+  flex: 1;
+}
+
+.pdf-zoom {
+  min-width: 3.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-message {
+  padding: 20px 28px;
+  color: var(--muted);
+}
+
+.pdf-message.error {
+  color: var(--danger);
+}
+
+/* pdf.js appends a measuring canvas to <body>; as an inline element it would add a line below the app (pdf_viewer.css hides it the same way) */
+.hiddenCanvasElement {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* Selectable text over PDF pages (pdf.js TextLayer; the essentials of pdfjs-dist/web/pdf_viewer.css) */
+.pdf-page .textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdf-page .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.pdf-page .textLayer > :not(.markedContent),
+.pdf-page .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf-page .textLayer .markedContent {
+  display: contents;
+}
+
+.pdf-page .textLayer ::selection {
+  background: rgb(0 0 255 / 0.25);
+}
+
+.pdf-page .textLayer br::selection {
+  background: transparent;
+}
+
+.pdf-page .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+
+.pdf-page .textLayer.selecting .endOfContent {
+  top: 0;
 }
 
 /* Math (KaTeX, editor/math.ts, mathRender.ts) */
@@ -2695,6 +2885,15 @@ body.resizing canvas {
 .print-note img {
   max-width: 100%;
   max-height: 9in;
+}
+
+/* ![](x.pdf) in an exported note: a box with the file name instead of the pages */
+.print-note .md-pdf {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
 }
 
 .print-note hr {

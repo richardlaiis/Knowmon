@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { createLinkResolver, linkKey, linkTextFor, resolveLink, wikilinkTarget } from './links'
+import {
+  createLinkResolver,
+  isPdfTarget,
+  linkKey,
+  linkTextFor,
+  resolveFileLink,
+  resolveLink,
+  wikilinkTarget
+} from './links'
 
 const paths = [
   '歡迎.md',
@@ -73,5 +81,38 @@ describe('wikilinkTarget', () => {
   it('\\| inside a table also separates the label', () => {
     expect(wikilinkTarget('筆記\\|文字')).toBe('筆記')
     expect(wikilinkTarget('b.md#標題 \\| x')).toBe('b')
+  })
+})
+
+describe('links to PDFs', () => {
+  const notes = ['paper.md', 'Journal/2026-10-06.md']
+  const pdfs = ['attachments/paper.pdf', 'Books/Deep Work.pdf', 'Archive/attachments/paper.pdf']
+
+  it('isPdfTarget goes by the .pdf extension', () => {
+    expect(isPdfTarget('paper.pdf')).toBe(true)
+    expect(isPdfTarget(' Paper.PDF ')).toBe(true)
+    expect(isPdfTarget('paper')).toBe(false)
+    expect(isPdfTarget('paper.pdf.md')).toBe(false)
+  })
+
+  it('a .pdf target resolves among PDFs, anything else among notes', () => {
+    expect(resolveFileLink('paper.pdf', notes, pdfs)).toBe('attachments/paper.pdf')
+    expect(resolveFileLink('PAPER.pdf', notes, pdfs)).toBe('attachments/paper.pdf')
+    expect(resolveFileLink('Archive/attachments/paper.pdf', notes, pdfs)).toBe(
+      'Archive/attachments/paper.pdf'
+    )
+    expect(resolveFileLink('deep work.pdf', notes, pdfs)).toBe('Books/Deep Work.pdf')
+    // The note and the PDF with the same base name don't mix
+    expect(resolveFileLink('paper', notes, pdfs)).toBe('paper.md')
+    expect(resolveFileLink('missing.pdf', notes, pdfs)).toBeNull()
+  })
+
+  it('linkTextFor keeps .pdf and adds folders only on a clash', () => {
+    const resolve = createLinkResolver(pdfs)
+    expect(linkTextFor('Books/Deep Work.pdf', resolve)).toBe('Deep Work.pdf')
+    expect(linkTextFor('attachments/paper.pdf', resolve)).toBe('paper.pdf')
+    expect(linkTextFor('Archive/attachments/paper.pdf', resolve)).toBe(
+      'Archive/attachments/paper.pdf'
+    )
   })
 })

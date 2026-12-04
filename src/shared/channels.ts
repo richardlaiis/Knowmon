@@ -9,6 +9,7 @@ export const IPC = {
   notesCreate: 'notes:create',
   notesCreateFolder: 'notes:createFolder',
   notesSaveAttachment: 'notes:saveAttachment',
+  notesAddFile: 'notes:addFile',
   notesRename: 'notes:rename',
   notesRemove: 'notes:remove',
   notesList: 'notes:list',

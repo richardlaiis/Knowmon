@@ -86,3 +86,9 @@ What was added to Knowmon, oldest first. One entry per working day, covering fea
 
 - PDF export for the current note and the global or local graph (button, or `Ctrl+P`). Notes keep tables, task boxes, highlighted code, math and images; the graph is vector SVG of what's on screen. Always light colors; the PDF title is the note's or graph's name. Plan: `plans/pdf-export.md`.
 - Hack is the code and frontmatter font, with a CJK fallback. Decided: bundle Hack with the app when packaging (open task in `roadmap.md`).
+
+## 2026-12-04: PDF preview
+
+- PDFs in the vault: **Insert file** above a note copies images or PDFs into `attachments/` and inserts `![](…)`. An embedded PDF shows a scrollable preview in the note; PDFs are listed in the file tree and open in their own tab with page count, zoom and selectable text. Rendered with pdf.js (`pdfjs-dist`, legacy build), loaded only when a PDF is shown. Plan: `plans/pdf-preview.md`.
+- **Add file…** in the file tree's right-click menu copies PDFs and `.md` notes into a folder without touching any note (new IPC call `notes.addFile`). Plan: `plans/add-files.md`.
+- Linking PDFs: `[[` also suggests the vault's PDFs (marked PDF, ranked together with notes) and inserts `[[paper.pdf]]`, which opens the PDF tab on `Ctrl`+click; `![](` suggests PDF paths relative to the note. Plan: `plans/pdf-links.md`.

@@ -1,10 +1,23 @@
-// Tab state (pure functions). A tab is a note, the global graph or the timeline; each note opens in at most one tab, and there is at most one graph tab and one timeline tab.
-import { isWithin, remapPath } from '../lib/tree'
+// Tab state (pure functions). A tab is a note, a PDF, the global graph or the timeline; each file opens in at most one tab, and there is at most one graph tab and one timeline tab.
+import { isPdfFile, isWithin, remapPath } from '../lib/tree'
 
 /** Tabs that exist at most once in the whole app (not notes) */
 export type ViewKind = 'graph' | 'timeline'
 
-export type Tab = { id: string; kind: 'note'; path: string } | { id: string; kind: ViewKind }
+/** Tabs showing a file in the vault: a note (editor) or a PDF (viewer); the kind follows the extension */
+export type FileKind = 'note' | 'pdf'
+
+export type FileTab = { id: string; kind: FileKind; path: string }
+
+export type Tab = FileTab | { id: string; kind: ViewKind }
+
+export function fileKind(path: string): FileKind {
+  return isPdfFile(path) ? 'pdf' : 'note'
+}
+
+export function isFileTab(tab: Tab): tab is FileTab {
+  return tab.kind === 'note' || tab.kind === 'pdf'
+}
 
 export interface TabsState {
   tabs: Tab[]
@@ -20,7 +33,7 @@ export function newTabId(): string {
 }
 
 export function tabTitle(tab: Tab): string {
-  if (tab.kind !== 'note') return tab.kind === 'graph' ? 'Graph' : 'Timeline'
+  if (!isFileTab(tab)) return tab.kind === 'graph' ? 'Graph' : 'Timeline'
   return tab.path.slice(tab.path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 }
 
@@ -28,9 +41,9 @@ export function activeTab(s: TabsState): Tab | null {
   return s.tabs.find((t) => t.id === s.activeId) ?? null
 }
 
-/** The tab a note is in */
+/** The tab a note or PDF is in */
 export function findNoteTab(s: TabsState, path: string): Tab | null {
-  return s.tabs.find((t) => t.kind === 'note' && t.path === path) ?? null
+  return s.tabs.find((t) => isFileTab(t) && t.path === path) ?? null
 }
 
 /** Inserts to the right of the current tab and activates it */
@@ -42,7 +55,7 @@ function insertAfterActive(s: TabsState, tab: Tab): TabsState {
 }
 
 /**
- * Opens a note: switches to it if already open; opens a new tab with newTab or when there are no tabs; otherwise replaces the current tab.
+ * Opens a note or PDF (the tab kind follows the extension): switches to it if already open; opens a new tab with newTab or when there are no tabs; otherwise replaces the current tab.
  * A replaced tab gets a new id: views are keyed by id, so switching notes rebuilds the editor, while renames (renamePaths) keep the id and the editor.
  * makeId lets tests supply fixed ids.
  */
@@ -55,10 +68,11 @@ export function openNote(
   const existing = findNoteTab(s, path)
   if (existing) return existing.id === s.activeId ? s : { ...s, activeId: existing.id }
   const current = activeTab(s)
-  if (newTab || !current) return insertAfterActive(s, { id: makeId(), kind: 'note', path })
+  const kind = fileKind(path)
+  if (newTab || !current) return insertAfterActive(s, { id: makeId(), kind, path })
   const id = makeId()
   return {
-    tabs: s.tabs.map((t) => (t.id === current.id ? { id, kind: 'note', path } : t)),
+    tabs: s.tabs.map((t) => (t.id === current.id ? { id, kind, path } : t)),
     activeId: id
   }
 }
@@ -112,7 +126,7 @@ export function moveTab(s: TabsState, id: string, toIndex: number): TabsState {
 export function renamePaths(s: TabsState, from: string, to: string): TabsState {
   let changed = false
   const tabs = s.tabs.map((t): Tab => {
-    if (t.kind !== 'note' || !isWithin(t.path, from)) return t
+    if (!isFileTab(t) || !isWithin(t.path, from)) return t
     changed = true
     return { ...t, path: remapPath(t.path, from, to) }
   })
@@ -123,7 +137,7 @@ export function renamePaths(s: TabsState, from: string, to: string): TabsState {
 export function removePaths(s: TabsState, path: string): TabsState {
   let next = s
   for (const t of s.tabs) {
-    if (t.kind === 'note' && isWithin(t.path, path)) next = closeTab(next, t.id)
+    if (isFileTab(t) && isWithin(t.path, path)) next = closeTab(next, t.id)
   }
   return next
 }
@@ -135,7 +149,7 @@ export function wantsNewTab(e: { ctrlKey: boolean; metaKey: boolean; button?: nu
 
 // ---- Saving and restoring ----
 
-type SavedTab = { kind: 'note'; path: string } | { kind: ViewKind }
+type SavedTab = { kind: FileKind; path: string } | { kind: ViewKind }
 
 export interface SavedTabs {
   tabs: SavedTab[]
@@ -145,14 +159,15 @@ export interface SavedTabs {
 export function serializeTabs(s: TabsState): SavedTabs {
   return {
     tabs: s.tabs.map((t): SavedTab =>
-      t.kind === 'note' ? { kind: 'note', path: t.path } : { kind: t.kind }
+      isFileTab(t) ? { kind: t.kind, path: t.path } : { kind: t.kind }
     ),
     active: s.tabs.findIndex((t) => t.id === s.activeId)
   }
 }
 
 /**
- * Restores tabs, skipping malformed entries, notes that no longer exist and duplicate tabs.
+ * Restores tabs, skipping malformed entries, files that no longer exist and duplicate tabs.
+ * A file tab's kind is taken from its path, not from what was saved.
  * If the originally active tab is skipped, the nearest tab to its left becomes active.
  */
 export function restoreTabs(
@@ -170,10 +185,15 @@ export function restoreTabs(
     if (t && (t.kind === 'graph' || t.kind === 'timeline') && !seen.has(t.kind)) {
       seen.add(t.kind)
       tab = { id: makeId(), kind: t.kind }
-    } else if (t && t.kind === 'note' && typeof t.path === 'string' && exists(t.path)) {
-      if (!seen.has('note:' + t.path)) {
-        seen.add('note:' + t.path)
-        tab = { id: makeId(), kind: 'note', path: t.path }
+    } else if (
+      t &&
+      (t.kind === 'note' || t.kind === 'pdf') &&
+      typeof t.path === 'string' &&
+      exists(t.path)
+    ) {
+      if (!seen.has('file:' + t.path)) {
+        seen.add('file:' + t.path)
+        tab = { id: makeId(), kind: fileKind(t.path), path: t.path }
       }
     }
     if (tab) tabs.push(tab)

@@ -6,20 +6,28 @@ import {
   shell,
   type MenuItemConstructorOptions
 } from 'electron'
-import { join } from 'path'
+import { dirname, join } from 'path'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { ASSET_SCHEME } from '../shared/assets'
+import { ASSET_SCHEME, PDFJS_ASSET_ORIGIN } from '../shared/assets'
 import { closeVault, currentVaultRoot, registerIpc } from './ipc'
-import { assetResponse } from './vault/assets'
+import { assetResponse, pdfjsAssetResponse } from './vault/assets'
 
 // Settings and localStorage always live in <appData>/knowmon: by default this follows productName, which would become Knowmon in the packaged app, separate from the development build
 app.setPath('userData', join(app.getPath('appData'), 'knowmon'))
 
-// Images in notes are read through knowmon-asset://vault/<path>, serving only images inside the current vault (must be registered before ready)
+// Images and PDFs in notes are read through knowmon-asset://vault/<path>, serving only those files inside the current vault,
+// and pdf.js's data files through knowmon-asset://pdfjs/… (must be registered before ready).
+// corsEnabled: pdf.js reads PDFs and its data files with fetch/XHR from the page's origin
 protocol.registerSchemesAsPrivileged([
-  { scheme: ASSET_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }
+  {
+    scheme: ASSET_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
+  }
 ])
+
+/** The pdfjs-dist package folder (inside app.asar when packaged; Electron's fs reads it there) */
+const pdfjsDir = dirname(require.resolve('pdfjs-dist/package.json'))
 
 /**
  * The application menu. Electron's default menu binds Ctrl/Cmd+W to closing the window;
@@ -87,7 +95,11 @@ app.whenReady().then(() => {
   })
 
   Menu.setApplicationMenu(buildMenu())
-  protocol.handle(ASSET_SCHEME, (req) => assetResponse(currentVaultRoot(), req.url))
+  protocol.handle(ASSET_SCHEME, (req) =>
+    req.url.startsWith(PDFJS_ASSET_ORIGIN)
+      ? pdfjsAssetResponse(pdfjsDir, req.url)
+      : assetResponse(currentVaultRoot(), req.url)
+  )
 
   const ctx = { settingsDir: app.getPath('userData') }
   registerIpc(ctx)

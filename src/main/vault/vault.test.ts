@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { MAX_ATTACHMENT_BYTES } from '../../shared/assets'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { VaultChange } from '../../shared/types'
 import { getNoteByPath, listEvents } from '../db'
@@ -125,10 +126,89 @@ describe('operations inside the app', () => {
     )
     expect(fs.existsSync(path.join(root, '..', 'evil.png'))).toBe(false)
     await expect(v.saveAttachment('Welcome.md', 'x.md', bytes)).rejects.toThrow(
-      'Not a supported image'
+      'Not a supported image or PDF'
     )
     await expect(v.saveAttachment('.knowmon/x.md', 'a.png', bytes)).rejects.toThrow()
     await expect(v.saveAttachment('attachments', 'a.png', bytes)).rejects.toThrow('Not a note')
+  })
+
+  it('saveAttachment saves PDFs too, notifies the file tree, and keeps them out of the index', async () => {
+    const v = await open()
+    const changes: VaultChange[] = []
+    v.onChange((c) => changes.push(c))
+    const pdf = new TextEncoder().encode('%PDF-1.4\n')
+    expect(await v.saveAttachment('Welcome.md', '論文.pdf', pdf)).toBe('attachments/論文.pdf')
+    expect(await v.saveAttachment('Welcome.md', '論文.pdf', pdf)).toBe('attachments/論文 1.pdf')
+    expect(fs.readFileSync(abs('attachments/論文.pdf'), 'utf8')).toBe('%PDF-1.4\n')
+    expect(changes).toEqual([
+      { type: 'add', path: 'attachments' },
+      { type: 'add', path: 'attachments/論文.pdf' },
+      { type: 'add', path: 'attachments/論文 1.pdf' }
+    ])
+    expect(await v.reconcile()).toEqual([])
+    expect(v.list().map((n) => n.path)).not.toContain('attachments/論文.pdf')
+    const tree = await v.tree()
+    const folder = tree.children!.find((c) => c.path === 'attachments')!
+    expect(folder.children!.map((c) => c.path).sort()).toEqual([
+      'attachments/論文 1.pdf',
+      'attachments/論文.pdf'
+    ])
+  })
+
+  it('addFile copies a PDF into a folder, numbering clashes, without indexing it', async () => {
+    const v = await open()
+    const changes: VaultChange[] = []
+    v.onChange((c) => changes.push(c))
+    const pdf = new TextEncoder().encode('%PDF-1.4\n')
+    expect(await v.addFile('Journal', '/home/me/Downloads/論文.pdf', pdf)).toBe('Journal/論文.pdf')
+    expect(await v.addFile('Journal', '論文.pdf', pdf)).toBe('Journal/論文 1.pdf')
+    expect(await v.addFile('', 'root.PDF', pdf)).toBe('root.PDF')
+    expect(fs.readFileSync(abs('Journal/論文.pdf'), 'utf8')).toBe('%PDF-1.4\n')
+    expect(changes).toEqual([
+      { type: 'add', path: 'Journal/論文.pdf' },
+      { type: 'add', path: 'Journal/論文 1.pdf' },
+      { type: 'add', path: 'root.PDF' }
+    ])
+    expect(v.list().map((n) => n.path)).not.toContain('Journal/論文.pdf')
+    expect(await v.reconcile()).toEqual([])
+  })
+
+  it('addFile imports a .md file as a new, indexed note', async () => {
+    const v = await open()
+    const md = new TextEncoder().encode('# Imported\n\nSee [[Welcome]]')
+    expect(await v.addFile('Journal', 'Imported.md', md)).toBe('Journal/Imported.md')
+    expect(getNoteByPath(v.db, 'Journal/Imported.md')).toMatchObject({ title: 'Imported' })
+    expect(kinds(v, 'Journal/Imported.md')).toEqual(['create', 'edit'])
+    expect(v.backlinks('Welcome.md').map((b) => b.path)).toContain('Journal/Imported.md')
+    // Never overwrites an existing note
+    expect(await v.addFile('', 'Welcome.md', md)).toBe('Welcome 1.md')
+    expect(fs.readFileSync(abs('Welcome.md'), 'utf8')).toBe('# Welcome\n')
+    expect(await v.reconcile()).toEqual([])
+  })
+
+  it('addFile refuses other types, missing or hidden folders and files that are too large', async () => {
+    const v = await open()
+    const bytes = new Uint8Array([1])
+    await expect(v.addFile('', 'x.docx', bytes)).rejects.toThrow('Only PDFs and .md notes')
+    await expect(v.addFile('', 'x.png', bytes)).rejects.toThrow('Only PDFs and .md notes')
+    await expect(v.addFile('Nowhere', 'x.pdf', bytes)).rejects.toThrow('Folder not found')
+    await expect(v.addFile('Welcome.md', 'x.pdf', bytes)).rejects.toThrow('Folder not found')
+    await expect(v.addFile('.knowmon', 'x.pdf', bytes)).rejects.toThrow()
+    await expect(v.addFile('../', 'x.pdf', bytes)).rejects.toThrow()
+    await expect(
+      v.addFile('', 'big.pdf', new Uint8Array(MAX_ATTACHMENT_BYTES + 1))
+    ).rejects.toThrow('too large')
+    expect(fs.existsSync(path.join(root, '..', 'x.pdf'))).toBe(false)
+  })
+
+  it('a PDF can be renamed or moved but must stay a PDF', async () => {
+    const v = await open()
+    await v.saveAttachment('Welcome.md', 'a.pdf', new Uint8Array([1]))
+    await v.rename('attachments/a.pdf', 'Journal/b.PDF')
+    expect(fs.existsSync(abs('Journal/b.PDF'))).toBe(true)
+    await expect(v.rename('Journal/b.PDF', 'Journal/b.md')).rejects.toThrow('.pdf')
+    await expect(v.rename('Welcome.md', 'Welcome.pdf')).rejects.toThrow('.md')
+    expect(v.list().map((n) => n.path)).not.toContain('Journal/b.md')
   })
 
   it('write writes the file and records an edit, at most once per 60 seconds per event kind', async () => {

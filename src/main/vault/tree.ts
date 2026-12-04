@@ -1,11 +1,12 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { isPdfPath } from '../../shared/assets'
 import type { TreeNode } from '../../shared/types'
 import { isNotePath } from './paths'
 
 const collator = new Intl.Collator('zh-Hant', { numeric: true })
 
-/** Builds the file tree: folders first, sorted by name, listing only .md and skipping hidden files. */
+/** Builds the file tree: folders first, sorted by name, listing only .md and .pdf files and skipping hidden files. */
 export async function buildTree(root: string): Promise<TreeNode> {
   return {
     name: path.basename(root),
@@ -29,7 +30,7 @@ async function readFolder(root: string, rel: string): Promise<TreeNode[]> {
         kind: 'folder',
         children: await readFolder(root, childRel)
       })
-    } else if (e.isFile() && isNotePath(e.name)) {
+    } else if (e.isFile() && (isNotePath(e.name) || isPdfPath(e.name))) {
       files.push({ name: e.name, path: childRel, kind: 'file' })
     }
   }

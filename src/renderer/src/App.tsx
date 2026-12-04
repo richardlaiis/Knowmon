@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DEFAULT_SEMANTIC_SETTINGS } from '../../shared/llm'
-import { resolveLink } from '../../shared/links'
+import { isPdfTarget, resolveFileLink } from '../../shared/links'
 import { DEFAULT_TIME_SETTINGS } from '../../shared/time'
 import type {
   AgentDecision,
@@ -85,6 +85,8 @@ import {
   errorMessage,
   isWithin,
   movedInto,
+  filePaths,
+  isPdfFile,
   newItemPath,
   renamedPath,
   type NewItem
@@ -99,6 +101,7 @@ import {
   type LayoutPrefs
 } from './workspace/layout'
 import { NotePane } from './workspace/NotePane'
+import { PdfPane } from './workspace/PdfPane'
 import { TabBar } from './workspace/TabBar'
 import * as T from './workspace/tabs'
 
@@ -217,6 +220,13 @@ function App(): React.JSX.Element {
   )
 
   // Event handlers (the watcher) read the latest tab state
+  // The vault's PDFs for [[ and ![]( autocompletion, read from the tree already in memory (no IPC while typing)
+  const pdfPaths = useRef<string[]>([])
+  useEffect(() => {
+    pdfPaths.current = tree ? filePaths(tree).filter(isPdfFile) : []
+  }, [tree])
+  const getPdfs = useCallback(() => pdfPaths.current, [])
+
   const tabsRef = useRef(tabs)
   useEffect(() => {
     tabsRef.current = tabs
@@ -224,6 +234,8 @@ function App(): React.JSX.Element {
 
   const current = T.activeTab(tabs)
   const currentNote = current?.kind === 'note' ? current.path : null
+  /** The note or PDF in the current tab (highlighted in the file tree) */
+  const currentFile = current && T.isFileTab(current) ? current.path : null
 
   // Recently opened notes (for Quick switcher ordering), most recent first
   const recent = useRef<string[]>([])
@@ -245,10 +257,11 @@ function App(): React.JSX.Element {
   useEffect(() => {
     if (!vault) return
     let stale = false
-    fetchNotes()
-      .then((notes) => {
+    window.api.vault
+      .tree()
+      .then((root) => {
         if (stale) return
-        const exists = new Set(notes.map((n) => n.path))
+        const exists = new Set(filePaths(root))
         restoredFor.current = vault
         setTabs(T.restoreTabs(loadSavedTabs(vault), (p) => exists.has(p)))
       })
@@ -397,7 +410,7 @@ function App(): React.JSX.Element {
       timer = setTimeout(() => void refreshTree(), 100)
       if (c.type !== 'unlink' || localOps.current > 0) return
       const gone = tabsRef.current.tabs.flatMap((t) =>
-        t.kind === 'note' && isWithin(t.path, c.path) ? [t.path] : []
+        T.isFileTab(t) && isWithin(t.path, c.path) ? [t.path] : []
       )
       if (gone.length === 0) return
       if (gone.some((p) => autosave.isDirty(p))) autosave.cancel()
@@ -452,7 +465,7 @@ function App(): React.JSX.Element {
     }
   }
 
-  /** Opens a note: replaces the current tab, or opens a new tab with newTab; switches to it if already open */
+  /** Opens a note or PDF: replaces the current tab, or opens a new tab with newTab; switches to it if already open */
   const openNote = useCallback(
     async (path: string, newTab = false): Promise<void> => {
       // Replacing the tab removes the old editor, so write out unsaved content first
@@ -634,11 +647,14 @@ function App(): React.JSX.Element {
   const openLink = async (target: string, newTab: boolean): Promise<void> => {
     try {
       const notes = await fetchNotes()
-      const path = resolveLink(
+      const path = resolveFileLink(
         target,
-        notes.map((n) => n.path)
+        notes.map((n) => n.path),
+        pdfPaths.current
       )
       if (path) return await openNote(path, newTab)
+      // [[x.pdf]] to a missing PDF: don't create a note called "x.pdf.md"
+      if (isPdfTarget(target)) throw new Error(`PDF not found: ${target}`)
       await runLocal(async () => {
         const created = `${target}.md`
         await window.api.notes.create(created)
@@ -683,6 +699,23 @@ function App(): React.JSX.Element {
       await window.api.notes.rename(from, to)
       setTabs((s) => T.renamePaths(s, from, to))
     })
+
+  /** "Add file…" in the file tree: copies each file into folder; opens the file when exactly one was added */
+  const addFiles = (folder: string, files: File[]): Promise<void> => {
+    const added: string[] = []
+    return runLocal(async () => {
+      for (const f of files) {
+        try {
+          const data = new Uint8Array(await f.arrayBuffer())
+          added.push(await window.api.notes.addFile(folder, f.name, data))
+        } catch (e) {
+          showError(e)
+        }
+      }
+    }).then(() => {
+      if (added.length === 1) void openNote(added[0], true)
+    })
+  }
 
   const removeNode = (node: TreeNode): Promise<void> => {
     const what =
@@ -866,7 +899,7 @@ function App(): React.JSX.Element {
             {sidebarTab === 'files' && tree && (
               <FileTree
                 root={tree}
-                selected={currentNote}
+                selected={currentFile}
                 renaming={renaming}
                 creating={creating}
                 onOpen={(p, newTab) => void openNote(p, newTab)}
@@ -879,6 +912,7 @@ function App(): React.JSX.Element {
                 onRename={renameNode}
                 onMove={moveNode}
                 onRemove={removeNode}
+                onAddFiles={(folder, files) => void addFiles(folder, files)}
               />
             )}
             <footer className="sidebar-footer">
@@ -976,8 +1010,10 @@ function App(): React.JSX.Element {
               autosave={autosave}
               isLocalOp={isLocalOp}
               getNotes={fetchNotes}
+              getPdfs={getPdfs}
               onTogglePreview={togglePreview}
               onOpenLink={(target, newTab) => void openLink(target, newTab)}
+              onOpenFile={(p, newTab) => void openNote(p, newTab)}
               onError={showError}
               onSummarize={() => void summarize()}
               onSelectionChange={(p, text) => selections.current.set(p, text)}
@@ -986,6 +1022,8 @@ function App(): React.JSX.Element {
               exporting={pdf.busy}
               exportKey={exportKey}
             />
+          ) : t.kind === 'pdf' ? (
+            <PdfPane key={t.id} path={t.path} active={t.id === tabs.activeId} />
           ) : null
         )}
         {tabs.tabs.length === 0 && (

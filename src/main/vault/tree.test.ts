@@ -19,6 +19,7 @@ beforeEach(() => {
   write('筆記10.md')
   write('筆記2.md')
   write('圖片.png')
+  write('日記/paper.pdf')
   write('日記/2026-10-06.md')
   write('.knowmon/index.db')
   write('.obsidian/x.md')
@@ -28,7 +29,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
 describe('buildTree', () => {
-  it('folders first, natural zh-Hant ordering, only .md, hidden files skipped', async () => {
+  it('folders first, natural zh-Hant ordering, only .md and .pdf, hidden files skipped', async () => {
     const tree = await buildTree(root)
     expect(tree.path).toBe('')
     expect(tree.children!.map((c) => c.path)).toEqual([
@@ -42,13 +43,14 @@ describe('buildTree', () => {
     const diary = tree.children!.find((c) => c.path === '日記')!
     expect(diary.kind).toBe('folder')
     expect(diary.children).toEqual([
-      { name: '2026-10-06.md', path: '日記/2026-10-06.md', kind: 'file' }
+      { name: '2026-10-06.md', path: '日記/2026-10-06.md', kind: 'file' },
+      { name: 'paper.pdf', path: '日記/paper.pdf', kind: 'file' }
     ])
   })
 })
 
 describe('listNotes', () => {
-  it('lists every note recursively', async () => {
+  it('lists every note recursively (no PDFs)', async () => {
     expect((await listNotes(root)).sort()).toEqual(
       ['a.md', 'b.md', '日記/2026-10-06.md', '筆記10.md', '筆記2.md'].sort()
     )

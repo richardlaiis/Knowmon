@@ -30,3 +30,5 @@ int main() {
     return 0;
 }
 ```
+
+![](../attachments/L5-2-1.pdf)
