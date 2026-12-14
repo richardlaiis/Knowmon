@@ -71,8 +71,13 @@ The gear icon in the bottom-left corner opens a small menu:
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
 | **Time & links…** | Session length, semantic links and other time settings — see [Time context](time.md)                          |
 | **AI…**           | Chat provider, Ollama address and models — see [Setting up local AI](ai-setup.md) (greyed out while checking) |
+| **Git sync…**     | Commit and push the vault — see [Git sync](git-sync.md)                                                       |
 
 The same dialogs also open from the **Settings** buttons in the graph and timeline toolbars and in the AI tab.
+
+### Help
+
+The **?** button next to the gear (or `F1`) opens a pop-up with short usage tips and the keyboard shortcuts, grouped by feature. Type in its filter box to narrow it down, for example `git` or `ctrl+shift`. On macOS the keys are shown with `⌘`. `Esc` closes it.
 
 ### AI status
 

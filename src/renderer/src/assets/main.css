@@ -3322,3 +3322,94 @@ body.resizing canvas {
   min-height: 0;
   width: 100%;
 }
+
+/* ---- Help pop-up (? in the sidebar footer, F1) ---- */
+
+.dialog.help-dialog {
+  width: min(660px, 92vw);
+  max-height: 85vh;
+  gap: 10px;
+}
+
+.help-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.help-header h2 {
+  flex: 1;
+}
+
+.help-filter {
+  width: 220px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--bg-side);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.help-body {
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.help-section + .help-section {
+  margin-top: 16px;
+}
+
+.help-section h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.help-tips {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.help-rows {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 5px 16px;
+  font-size: 13px;
+}
+
+.help-rows > div {
+  display: contents;
+}
+
+.help-rows dt {
+  white-space: nowrap;
+}
+
+.help-rows dd {
+  margin: 0;
+}
+
+.help-rows > div.mouse dd {
+  grid-column: 1 / -1;
+}
+
+.help-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.help-or {
+  margin: 0 6px;
+  color: var(--muted);
+}
+
+.help-footer {
+  margin: 0;
+  font-size: 12px;
+}

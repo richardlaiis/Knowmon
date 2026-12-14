@@ -223,6 +223,7 @@ Plan in `docs/plans/git-sync.md` (user decisions, 2026-12-14: the system `git` C
 
 ## Renderer
 
+- Help pop-up (`components/HelpDialog.tsx`, the ? button in the sidebar footer, `F1`), plan in `docs/plans/help-dialog.md`: its tips and shortcuts are data in `lib/help.ts`, grouped like `docs/user-guide/shortcuts.md`. `help.test.ts` imports that doc with `?raw` and fails when a key combination in the pop-up isn't documented there as a backticked key. Rows can carry a macOS override written with `Cmd` (redo, fold; `Ctrl+Tab` stays `Ctrl`). The filter keeps a whole section when its title matches, otherwise only matching tips and rows. `F1` is handled before the global handler's "needs Ctrl/Cmd" check.
 - Autosave: writes 500 ms after typing stops; `Ctrl/Cmd+S` writes immediately. It flushes before replacing or closing a tab, renaming, deleting or switching vaults.
 - An open note (any loaded tab) changed externally: reloads directly if there are no unsaved edits; otherwise a bar in that tab lets the user choose.
 - New note/folder: a name field appears in the file tree first, and the item is created on Enter (or blur), instead of creating `Untitled` and renaming it (the new note tab's editor grabs focus once loaded, which broke the rename field). Duplicate names (case-insensitive) are blocked in the renderer first (`newItemPath` in `lib/tree.ts`). The name field ignores Enter during IME composition.

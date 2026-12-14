@@ -64,6 +64,7 @@ import { FileTree } from './components/FileTree'
 import { QuickSwitcher } from './components/QuickSwitcher'
 import { SearchPanel } from './components/SearchPanel'
 import { GitBadgeButton, GitDialog } from './components/GitSync'
+import { HelpDialog } from './components/HelpDialog'
 import { SettingsMenu } from './components/SettingsMenu'
 import { useGitStatus } from './components/useGitStatus'
 import { Splitter } from './components/Splitter'
@@ -75,6 +76,7 @@ import {
   FolderOpenIcon,
   GoToIcon,
   GraphIcon,
+  HelpIcon,
   LocalGraphIcon,
   Logo,
   MoonIcon,
@@ -214,6 +216,7 @@ function App(): React.JSX.Element {
   const gitSync = useGitStatus(vault)
   const scheduleGitStatus = gitSync.schedule
   const [gitOpen, setGitOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [summary, setSummary] = useState<SummaryState | null>(null)
   const [summaryLanguage, setSummaryLanguage] = useState(loadSummaryLanguage)
   const [aiMode, setAiMode] = useState<AiMode>(loadAiMode)
@@ -799,6 +802,12 @@ function App(): React.JSX.Element {
   useEffect(() => {
     if (!vault) return
     const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'F1' && !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) {
+        e.preventDefault()
+        e.stopPropagation()
+        setHelpOpen(true)
+        return
+      }
       if (!(e.ctrlKey || e.metaKey)) return
       const key = e.key.toLowerCase()
       if (e.key === 'Tab' && e.ctrlKey) setTabs((s) => T.cycle(s, e.shiftKey ? -1 : 1))
@@ -993,6 +1002,14 @@ function App(): React.JSX.Element {
                 onGitSync={() => setGitOpen(true)}
                 aiDisabled={!llmStatus}
               />
+              <button
+                className="icon settings-button"
+                onClick={() => setHelpOpen(true)}
+                title="Help and shortcuts (F1)"
+                aria-label="Help and shortcuts"
+              >
+                <HelpIcon />
+              </button>
               <LlmBadge
                 status={
                   agentWaiting
@@ -1257,6 +1274,7 @@ function App(): React.JSX.Element {
           onClose={() => setLlmSettingsOpen(false)}
         />
       )}
+      {helpOpen && <HelpDialog mac={MAC} onClose={() => setHelpOpen(false)} />}
       {gitOpen && vault && (
         <GitDialog
           git={gitSync}

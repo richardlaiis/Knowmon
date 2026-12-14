@@ -239,6 +239,15 @@ Use a copy (`cp -r test-vault ~/knowmon-test-vault`) and a local bare remote: `g
 | 98  | Stop Ollama (provider Ollama) and reopen the dialog                                                      | Generate with AI is disabled with the reason as tooltip; typing a message and Commit still works                                |
 | 99  | Push a commit to the bare remote from another clone, then Commit & Push in Knowmon                       | Committed locally; an inline error explains that the remote has commits Knowmon can't merge                                     |
 
+### Help pop-up
+
+| #   | Action                                                | Expected result                                                   |
+| --- | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| 100 | Click **?** next to the gear at the bottom left       | The help pop-up opens with all sections; the filter box has focus |
+| 101 | Type `git`, then `ctrl+shift+f`, then `zzz`           | Only Git sync; only the Search row; "No matches"                  |
+| 102 | `Esc`, then click in a note and press `F1`            | It closes, then opens again from the editor                       |
+| 103 | Switch between the light and dark themes with it open | Keys, tips and rows stay readable in both                         |
+
 ### Performance test on a large vault
 
 ```bash
