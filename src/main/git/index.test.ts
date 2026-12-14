@@ -141,7 +141,8 @@ describe.skipIf(!hasGit)('git operations (real git)', { timeout: 30_000 }, () =>
   })
 
   beforeEach(async () => {
-    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'knowmon-git-')))
+    // The native realpath also expands Windows 8.3 short names (RUNNER~1), as git does
+    tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'knowmon-git-')))
     vault = path.join(tmp, 'vault')
     remoteDir = path.join(tmp, 'remote.git')
     fs.mkdirSync(vault)
