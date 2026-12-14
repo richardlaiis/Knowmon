@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Knowmon demo cards</title>
+<!--
+  Title cards for the walkthrough video, 1920 × 1080 each.
+  render-cards.cjs opens this page once per card (cards.html?card=<id>) and saves cards/<id>.png.
+  To change a card, edit its <section>, then rerun:  python3 Reports/demo/edit/build.py
+-->
+<style>
+  :root {
+    --bg: #1b1e24; --panel: #252932; --fg: #eceff4; --muted: #a3acbd;
+    --accent: #a99ff5; --accent-strong: #5b4bdb; --warn: #f5c451; --bad: #ff9b8f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  body { color: var(--fg); font-family: 'Noto Sans CJK TC', sans-serif; }
+  section { display: none; width: 1920px; height: 1080px; padding: 110px 150px; position: relative; }
+  section.show { display: flex; flex-direction: column; justify-content: center; }
+  h1 { font-size: 150px; font-weight: 900; line-height: 1; letter-spacing: -2px; }
+  h2 { font-size: 72px; font-weight: 900; line-height: 1.2; margin-bottom: 50px; }
+  .muted { color: var(--muted); }
+  .kicker { font-size: 34px; font-weight: 700; color: var(--accent); letter-spacing: 2px; margin-bottom: 26px; }
+
+  /* title */
+  #title .row { display: flex; align-items: center; gap: 60px; }
+  #title img { width: 230px; height: 230px; }
+  #title .tag { font-size: 52px; font-weight: 700; margin-top: 30px; }
+  #title .meta { position: absolute; left: 150px; bottom: 110px; font-size: 36px; color: var(--muted); }
+  #title .meta b { color: var(--fg); }
+
+  /* problem */
+  .items { display: flex; flex-direction: column; gap: 34px; }
+  .item { display: grid; grid-template-columns: 90px 1fr; gap: 30px; align-items: start; }
+  .item .n { width: 90px; height: 90px; border-radius: 50%; background: var(--fg); color: var(--bg); display: grid; place-items: center; font-size: 46px; font-weight: 900; }
+  .item h3 { font-size: 50px; font-weight: 800; line-height: 1.25; }
+  .item p { font-size: 36px; color: var(--muted); line-height: 1.45; margin-top: 6px; }
+  .goal { margin-top: 56px; padding: 30px 40px; border-left: 10px solid var(--accent); background: var(--panel); border-radius: 12px; font-size: 40px; line-height: 1.5; }
+  .goal b { color: var(--accent); }
+
+  /* compare */
+  table { width: 100%; border-collapse: collapse; font-size: 38px; }
+  th, td { text-align: left; padding: 22px 26px; border-bottom: 2px solid #3a404c; vertical-align: top; }
+  thead th { font-size: 40px; border-bottom: 4px solid var(--fg); }
+  tbody th { color: var(--muted); font-weight: 700; width: 22%; }
+  .k { background: rgba(169,159,245,0.16); font-weight: 700; }
+  .note { margin-top: 46px; font-size: 34px; line-height: 1.5; color: var(--muted); }
+  .note b { color: var(--warn); }
+
+  /* section cards */
+  .sec .num { font-size: 200px; font-weight: 900; color: var(--accent); line-height: 1; }
+  .sec h2 { font-size: 96px; margin: 20px 0 24px; }
+  .sec p { font-size: 46px; color: var(--muted); }
+
+  /* limits */
+  .limits { display: flex; flex-direction: column; gap: 28px; }
+  .lim { display: grid; grid-template-columns: 300px 1fr; gap: 34px; align-items: baseline; }
+  .lim .t { font-size: 40px; font-weight: 900; color: var(--warn); }
+  .lim .t.bad { color: var(--bad); }
+  .lim p { font-size: 37px; line-height: 1.5; }
+
+  /* end */
+  #end { align-items: flex-start; }
+  #end .row { display: flex; align-items: center; gap: 80px; margin-top: 60px; }
+  #end .qr { background: #fff; padding: 22px; border-radius: 18px; }
+  #end .qr img { width: 300px; height: 300px; display: block; }
+  #end .url { font-size: 48px; font-weight: 700; }
+  #end .url small { display: block; font-size: 34px; color: var(--muted); font-weight: 500; margin-top: 16px; }
+  #end h2 { font-size: 84px; }
+  #end .credit { position: absolute; left: 150px; bottom: 80px; font-size: 28px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<section id="title">
+  <div class="row">
+    <img src="../../poster/assets/logo.svg" alt="">
+    <div>
+      <h1>Knowmon</h1>
+      <p class="tag">以時間為核心、隱私優先的開源個人知識工具</p>
+    </div>
+  </div>
+  <p class="meta"><b>系統操作導覽（System Walkthrough）</b>　｜　資工三 賴昱錡　｜　115-1 NTU Challengers</p>
+</section>
+
+<section id="problem">
+  <p class="kicker">應用情境與目標</p>
+  <div class="items">
+    <div class="item"><div class="n">1</div><div><h3>筆記越寫越多</h3><p>想回顧「上個月做了什麼」，只能一篇一篇翻找。</p></div></div>
+    <div class="item"><div class="n">2</div><div><h3>看不出時間脈絡</h3><p>一般筆記軟體只靠手動連結，看不出哪些筆記是同一段時間寫的。</p></div></div>
+    <div class="item"><div class="n">3</div><div><h3>AI 會不會亂改我的筆記？</h3><p>把整理筆記交給 AI，需要知道它做了什麼，也要能說不。</p></div></div>
+  </div>
+  <div class="goal">這支影片示範：<b>用一句話交代任務</b>，讓 AI Agent 自己找筆記、讀筆記，整理成一篇新筆記；<b>寫入之前，一定先問你。</b></div>
+</section>
+
+<section id="compare">
+  <p class="kicker">和既有的筆記工具有什麼不同</p>
+  <table>
+    <thead><tr><th></th><th>Obsidian</th><th>Notion</th><th class="k">Knowmon</th></tr></thead>
+    <tbody>
+      <tr><th>筆記存在哪裡</th><td>本機 Markdown 檔</td><td>雲端資料庫</td><td class="k">本機 Markdown 檔，可與 Obsidian 共用</td></tr>
+      <tr><th>筆記之間的連結</th><td>手動 [[連結]]</td><td>手動連結、資料庫關聯</td><td class="k">手動連結＋依時間與內容自動連結</td></tr>
+      <tr><th>AI</th><td>沒有內建，需另裝外掛</td><td>雲端</td><td class="k">內建 Agent；可用本機 Ollama 或雲端模型</td></tr>
+    </tbody>
+  </table>
+  <p class="note"><b>本片的 AI 功能使用雲端模型 Google Gemini</b>（使用前需經使用者同意，筆記內容會送到 Google）。也可以改用電腦上的 Ollama，筆記就不會離開電腦。</p>
+</section>
+
+<section id="sec1" class="sec"><div class="num">1</div><h2>介面與時間連結</h2><p>筆記、時間軸、圖譜，以及自動產生的時間與語意連結</p></section>
+<section id="sec2" class="sec"><div class="num">2</div><h2>Agent：從一句話到一篇新筆記</h2><p>輸入 → 處理 → 人工核准 → 輸出</p></section>
+<section id="sec3" class="sec"><div class="num">3</div><h2>人工核准：拒絕寫入</h2><p>會改動筆記的動作，一律由使用者決定</p></section>
+<section id="sec4" class="sec"><div class="num">4</div><h2>問答、總結與語意搜尋</h2><p>其他 AI 功能，以及它們出錯的地方</p></section>
+
+<section id="limits">
+  <p class="kicker">5　目前的限制與待突破的挑戰</p>
+  <div class="limits">
+    <div class="lim"><span class="t">本機模型不夠用</span><p>本片使用雲端模型。筆電跑得動的本機小模型（例如 qwen3.5:2b），一次 Agent 任務要 1 到 4 分鐘，也常只搜尋一次就作答。</p></div>
+    <div class="lim"><span class="t">檢索不夠穩定</span><p>問「11 月」時回答「沒有相關內容」，改問「今年」才找到；語意搜尋的結果也會混入無關的筆記。</p></div>
+    <div class="lim"><span class="t bad">資料可能被覆蓋</span><p>測試者發現：在別的程式同時修改同一篇筆記時，自動存檔可能蓋掉外部的版本。目前尚未修正。</p></div>
+    <div class="lim"><span class="t">隱私不是賣點</span><p>測試者表示，很多人不在意資料外流，寧可使用能力更強的雲端 AI。這讓我重新思考「隱私優先」的定位。</p></div>
+  </div>
+</section>
+
+<section id="end">
+  <h2>筆記是你的，<br>寫入前由你決定。</h2>
+  <div class="row">
+    <div class="qr"><img src="../../poster/assets/github-qr.svg" alt=""></div>
+    <p class="url">github.com/richardlaiis/Knowmon<small>MIT 開源授權・v0.3.0・Linux／Windows／macOS</small></p>
+  </div>
+  <p class="credit">Music: Tokyo Music Walker – Slowly</p>
+</section>
+
+<script>
+  const id = new URLSearchParams(location.search).get('card') || 'title'
+  document.getElementById(id).classList.add('show')
+</script>
+</body>
+</html>
