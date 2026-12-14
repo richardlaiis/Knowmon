@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Knowmon 學習成果海報</title>
+<!--
+  A1 landscape learning-outcome poster (115-1 NTU Challengers, project outcome 2).
+  Edit the text below, then run from the repository root:
+    npx electron Reports/poster/render.cjs
+  It writes Reports/poster/Knowmon-poster.pdf. See README.md in this folder.
+-->
+<style>
+  @page { size: 841mm 594mm; margin: 0; }
+  :root {
+    --bg: #faf6ee;
+    --panel: #f2ecdf;
+    --card: #fffdf8;
+    --border: #e2dacb;
+    --fg: #1b1916;
+    --muted: #5c5750;
+    --accent: #5b4bdb;
+    --accent-soft: #e6e0f7;
+    --session: #c2410c;
+    --day: #0f7b5f;
+    --sequence: #2b59c3;
+    --semantic: #b0306a;
+    --warn: #a15c00;
+    --bad: #b42318;
+    --dark: #20242c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 841mm; height: 594mm; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Noto Sans CJK TC', 'Noto Sans TC', sans-serif;
+    font-size: 7.6mm;
+    line-height: 1.5;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .poster {
+    width: 841mm; height: 594mm;
+    padding: 16mm 18mm 14mm;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 9mm;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 10mm;
+    padding-bottom: 7mm;
+    border-bottom: 1.2mm solid var(--fg);
+  }
+  header .logo { width: 46mm; height: 46mm; }
+  header h1 {
+    font-size: 25mm; line-height: 1; font-weight: 900; letter-spacing: -0.3mm;
+  }
+  header h1 small {
+    font-size: 11mm; font-weight: 700; margin-left: 7mm; letter-spacing: 0;
+  }
+  header .sub {
+    margin-top: 4mm; font-size: 7mm; color: var(--muted);
+  }
+  header .sub b { color: var(--fg); font-weight: 700; }
+  .qr {
+    display: grid; grid-template-columns: auto auto; gap: 5mm; align-items: center;
+  }
+  .qr img { width: 40mm; height: 40mm; background: #fff; padding: 2.5mm; border-radius: 2mm; border: 0.4mm solid var(--border); }
+  .qr p { font-size: 5.4mm; line-height: 1.4; color: var(--muted); }
+  .qr p b { display: block; color: var(--fg); font-size: 6mm; }
+
+  /* ---------- Main columns ---------- */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1.08fr 1.62fr 1.22fr;
+    gap: 9mm;
+    min-height: 0;
+  }
+  section { display: flex; flex-direction: column; gap: 5.5mm; min-height: 0; }
+  section > :last-child { margin-top: auto; }
+  h2 {
+    display: flex; align-items: baseline; gap: 4mm;
+    font-size: 13.8mm; line-height: 1.15; font-weight: 900;
+  }
+  h2 .no { font-size: 9.6mm; color: var(--accent); font-weight: 900; }
+  h2 .q { font-size: 7.2mm; color: var(--muted); font-weight: 500; margin-left: auto; }
+  h3 { font-size: 8.2mm; font-weight: 800; line-height: 1.3; }
+  .card {
+    background: var(--card); border: 0.4mm solid var(--border); border-radius: 3mm;
+    padding: 4.5mm 5mm;
+  }
+  .panel { background: var(--panel); border-radius: 3mm; padding: 4.5mm 5mm; }
+  .muted { color: var(--muted); }
+  .small { font-size: 7.1mm; line-height: 1.45; }
+  ul.plain { list-style: none; display: flex; flex-direction: column; gap: 2.2mm; }
+  ul.plain li { padding-left: 5mm; position: relative; }
+  ul.plain li::before { content: ''; position: absolute; left: 0; top: 0.68em; width: 2mm; height: 2mm; border-radius: 50%; background: var(--accent); }
+
+  /* 01 Motivation */
+  .pain { display: grid; grid-template-columns: 13mm 1fr; gap: 3.5mm; align-items: start; }
+  .pain .n {
+    width: 13mm; height: 13mm; border-radius: 50%; background: var(--fg); color: var(--bg);
+    display: grid; place-items: center; font-weight: 900; font-size: 7.2mm;
+  }
+  .hyp { display: grid; grid-template-columns: 13mm 1fr; gap: 3mm; align-items: baseline; }
+  .hyp .h { font-weight: 900; color: var(--accent); font-size: 7.7mm; }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 5.6mm; line-height: 1.35; }
+  table.cmp th, table.cmp td { text-align: left; vertical-align: top; padding: 1.6mm 1.6mm; border-bottom: 0.3mm solid var(--border); }
+  table.cmp thead th { font-size: 5.6mm; font-weight: 800; border-bottom: 0.6mm solid var(--fg); }
+  table.cmp tbody th { font-weight: 700; color: var(--muted); width: 17%; }
+  table.cmp .k { background: var(--accent-soft); font-weight: 700; }
+  .wants { display: flex; flex-wrap: wrap; gap: 2mm; }
+  .wants span { background: var(--card); border: 0.4mm solid var(--border); border-radius: 10mm; padding: 0.6mm 3.5mm; font-size: 5.8mm; }
+  .wants span b { color: var(--accent); }
+
+  /* 02 Strategy */
+  .features { display: grid; grid-template-columns: 1fr; gap: 3mm; }
+  .feature { display: grid; grid-template-columns: 34mm 1fr; gap: 3mm; align-items: baseline; }
+  .feature b { font-size: 8.4mm; }
+  .edges { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm 5mm; margin-top: 2mm; font-size: 6.5mm; }
+  .edges span { display: flex; align-items: center; gap: 2.5mm; }
+  .edges svg { width: 13mm; height: 3mm; flex: none; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.5mm; }
+  .stat { text-align: center; background: var(--card); border: 0.4mm solid var(--border); border-radius: 3mm; padding: 3mm 1mm; }
+  .stat b { display: block; font-size: 13.2mm; line-height: 1.1; font-weight: 900; }
+  .stat span { font-size: 5.8mm; color: var(--muted); }
+
+  /* 03 Output */
+  .shot { border-radius: 2.5mm; border: 0.4mm solid var(--border); display: block; width: 100%; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; }
+  .step { position: relative; padding: 3.5mm 3.5mm 3.5mm 4mm; background: var(--card); border: 0.4mm solid var(--border); border-radius: 2.5mm; margin-right: 6mm; }
+  .step:last-child { margin-right: 0; }
+  .step:not(:last-child)::after {
+    content: '→'; position: absolute; right: -6.2mm; top: 50%; transform: translateY(-50%);
+    font-size: 7.2mm; font-weight: 900; color: var(--muted);
+  }
+  .step .tag { font-size: 5.5mm; font-weight: 800; letter-spacing: 0.3mm; color: var(--accent); }
+  .step.gate { border: 0.8mm solid var(--bad); background: #fff7f5; }
+  .step.gate .tag { color: var(--bad); }
+  .step h4 { font-size: 6.7mm; font-weight: 800; line-height: 1.3; margin: 0.5mm 0 1mm; }
+  .step p { font-size: 5.6mm; line-height: 1.4; color: var(--muted); }
+  .agent-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; align-items: start; }
+  .agent-shots figure { position: relative; }
+  .agent-shots img { width: 100%; height: 88mm; object-fit: cover; object-position: top; }
+  .agent-shots figcaption { font-size: 5.8mm; color: var(--muted); margin-top: 1.2mm; line-height: 1.35; }
+  .timeline { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1.25fr; gap: 2.5mm; padding-top: 6mm; }
+  .timeline::before { content: ''; position: absolute; left: 2mm; right: 2mm; top: 1.6mm; height: 0.8mm; background: var(--fg); }
+  .tl { position: relative; font-size: 5.8mm; line-height: 1.35; }
+  .tl::before { content: ''; position: absolute; left: 0; top: -6mm; width: 4mm; height: 4mm; border-radius: 50%; background: var(--bg); border: 0.9mm solid var(--fg); }
+  .tl.rel::before { background: var(--accent); border-color: var(--accent); }
+  .tl b { display: block; font-size: 6.5mm; }
+  .models { display: flex; align-items: center; gap: 3mm; flex-wrap: wrap; font-size: 6.2mm; }
+  .models .m { background: var(--card); border: 0.4mm solid var(--border); border-radius: 10mm; padding: 0.8mm 4mm; font-weight: 700; }
+  .models .why { color: var(--muted); font-size: 5.5mm; }
+
+  /* 04 Impact */
+  .funnel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; text-align: center; }
+  .funnel div { background: var(--card); border: 0.4mm solid var(--border); padding: 2.5mm 1mm; }
+  .funnel div:first-child { border-radius: 3mm 0 0 3mm; }
+  .funnel div:last-child { border-radius: 0 3mm 3mm 0; background: var(--accent-soft); }
+  .funnel b { display: block; font-size: 11.4mm; line-height: 1.1; font-weight: 900; }
+  .funnel span { font-size: 5.5mm; color: var(--muted); }
+  .sus { display: grid; grid-template-columns: auto 1fr; gap: 5mm; align-items: center; }
+  .sus .big { font-size: 24.0mm; font-weight: 900; line-height: 0.95; }
+  .sus .big small { font-size: 7.2mm; font-weight: 700; color: var(--muted); }
+  .meter { position: relative; height: 5mm; background: var(--border); border-radius: 2.5mm; margin: 13mm 0 2mm; }
+  .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 61%; background: var(--accent); border-radius: 2.5mm; }
+  .meter .mark { position: absolute; left: 68%; top: -2.5mm; bottom: -2.5mm; width: 0.7mm; background: var(--fg); }
+  .meter .mark span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 5.3mm; font-weight: 700; }
+  .meter-scale { display: flex; justify-content: space-between; font-size: 5.0mm; color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2.5mm; }
+  .kpi { background: var(--card); border: 0.4mm solid var(--border); border-radius: 3mm; padding: 2.5mm 3mm; }
+  .kpi b { display: block; font-size: 10.2mm; font-weight: 900; line-height: 1.1; }
+  .kpi span { font-size: 5.5mm; color: var(--muted); line-height: 1.35; display: block; }
+  blockquote { border-left: 1.4mm solid var(--accent); padding: 1mm 0 1mm 4mm; font-size: 6.6mm; line-height: 1.45; }
+  blockquote cite { display: block; font-style: normal; font-size: 5.4mm; color: var(--muted); margin-top: 0.8mm; }
+  .change { display: grid; grid-template-columns: 1fr auto 1fr; gap: 2.5mm; align-items: center; font-size: 6.0mm; line-height: 1.35; }
+  .change .arrow { font-weight: 900; color: var(--muted); }
+  .badge { display: inline-block; font-size: 5.3mm; font-weight: 800; padding: 0.3mm 2.5mm; border-radius: 10mm; color: #fff; }
+  .badge.ok { background: var(--day); }
+  .badge.todo { background: var(--bad); }
+
+  /* ---------- Bottom band: honest conclusion ---------- */
+  .conclusion {
+    background: var(--dark); color: #eceff4; border-radius: 4mm;
+    padding: 6mm 8mm 6.5mm;
+    display: grid; grid-template-columns: 1.35fr 1.25fr 1fr; gap: 9mm;
+  }
+  .conclusion h2 { color: #fff; font-size: 13.1mm; margin-bottom: 3mm; }
+  .conclusion h2 .no { color: #a99ff5; }
+  .conclusion .muted { color: #a3acbd; }
+  .verdicts { display: flex; flex-direction: column; gap: 2.6mm; }
+  .verdict { display: grid; grid-template-columns: 42mm 1fr; gap: 3.5mm; align-items: baseline; font-size: 7.4mm; line-height: 1.4; }
+  .verdict .v { font-weight: 900; font-size: 7.4mm; padding: 0.4mm 0; border-radius: 1.5mm; text-align: center; }
+  .v.part { background: #4a3a10; color: #f5c451; }
+  .v.no { background: #4b1d1a; color: #ff9b8f; }
+  .conclusion p { font-size: 7.4mm; line-height: 1.5; }
+  .conclusion ul.plain li::before { background: #a99ff5; }
+  .conclusion ul.plain { gap: 1.8mm; font-size: 7.4mm; line-height: 1.45; }
+  .conclusion b.hl { color: #fff; }
+</style>
+</head>
+<body>
+<div class="poster">
+
+  <!-- ================= Header ================= -->
+  <header>
+    <img class="logo" src="assets/logo.svg" alt="Knowmon logo">
+    <div>
+      <h1>Knowmon<small>以時間為核心、隱私優先的開源個人知識工具</small></h1>
+      <p class="sub">115-1 NTU Challengers 學習成果海報　｜　<b>資工三 賴昱錡</b>　｜　指導教師：張傑帆老師　｜　2026 年 12 月</p>
+    </div>
+    <div class="qr">
+      <img src="assets/github-qr.svg" alt="QR code to the GitHub repository">
+      <p><b>原始碼與安裝檔</b>github.com/richardlaiis/Knowmon<br>MIT 開源授權・最新版 v0.3.0</p>
+    </div>
+  </header>
+
+  <!-- ================= Main ================= -->
+  <main>
+
+    <!-- 01 Motivation -->
+    <section>
+      <h2><span class="no">01</span>動機<span class="q">為什麼要做？</span></h2>
+      <p class="small muted" style="margin-top:-2mm">目標使用者：用 Markdown 寫筆記的學生與研究者，例如 Obsidian 使用者。</p>
+      <div class="card pain"><div class="n">1</div><div><h3>筆記越寫越多</h3><p class="small muted">想回顧「上個月做了什麼」，只能一篇一篇翻找。</p></div></div>
+      <div class="card pain"><div class="n">2</div><div><h3>看不出時間脈絡</h3><p class="small muted">一般筆記軟體只靠手動連結，看不出哪些筆記是同一段時間寫的。</p></div></div>
+      <div class="card pain"><div class="n">3</div><div><h3>AI 助理要上傳筆記</h3><p class="small muted">多數 AI 筆記功能會把內容送到別人的伺服器。</p></div></div>
+      <div class="panel">
+        <h3 style="margin-bottom:2.5mm">本專案背後的三個假設</h3>
+        <div style="display:flex;flex-direction:column;gap:2.2mm">
+          <div class="hyp"><span class="h">H1</span><span class="small">自動產生的時間連結，能幫使用者找到與回顧筆記</span></div>
+          <div class="hyp"><span class="h">H2</span><span class="small">使用者重視隱私，願意用本地模型換取資料不外流</span></div>
+          <div class="hyp"><span class="h">H3</span><span class="small">開源能讓使用者依自己的需求客製</span></div>
+        </div>
+        <p class="small muted" style="margin-top:2.5mm">驗證結果見下方「誠實的結論」。</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:1.5mm">和既有工具比較</h3>
+        <table class="cmp">
+          <thead><tr><th></th><th>Obsidian</th><th>Notion</th><th class="k">Knowmon</th></tr></thead>
+          <tbody>
+            <tr><th>筆記存放</th><td>本機 Markdown</td><td>雲端資料庫</td><td class="k">本機 Markdown，與 Obsidian 相容</td></tr>
+            <tr><th>連結</th><td>手動 [[連結]]</td><td>手動、資料庫關聯</td><td class="k">手動＋依時間自動連結</td></tr>
+            <tr><th>AI</th><td>需另裝外掛</td><td>雲端</td><td class="k">本機（Ollama），可選雲端</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 02 Strategy -->
+    <section>
+      <h2><span class="no">02</span>策略<span class="q">怎麼做？</span></h2>
+      <div class="card features">
+        <div class="feature"><b>開源</b><span class="small">MIT 授權，程式碼、設計文件與實作計畫全部公開。</span></div>
+        <div class="feature"><b>隱私</b><span class="small">AI 預設在本機執行（Ollama）；改用雲端模型前，必須先同意筆記會送到哪一家服務。</span></div>
+        <div class="feature"><b>時間連結</b><span class="small">除了手動 [[連結]]，系統依「什麼時候寫的」自動連結筆記：</span></div>
+        <div class="edges">
+          <span><svg viewBox="0 0 40 8"><line x1="0" y1="4" x2="40" y2="4" stroke="#c2410c" stroke-width="3" stroke-dasharray="7 4"/></svg>同一工作時段</span>
+          <span><svg viewBox="0 0 40 8"><line x1="0" y1="4" x2="40" y2="4" stroke="#0f7b5f" stroke-width="3" stroke-dasharray="2.5 3"/></svg>同一天</span>
+          <span><svg viewBox="0 0 40 8"><line x1="0" y1="4" x2="40" y2="4" stroke="#2b59c3" stroke-width="3"/></svg>資料夾前後篇</span>
+          <span><svg viewBox="0 0 40 8"><line x1="0" y1="4" x2="40" y2="4" stroke="#b0306a" stroke-width="4"/></svg>語意相近</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-bottom:2mm">四條設計原則</h3>
+        <ul class="plain small">
+          <li><b>Markdown 檔是唯一真相</b>：資料庫只是索引，隨時可重建，不綁定格式。</li>
+          <li><b>時間交給程式算</b>：模型只說「上個月」，日期由程式換算。</li>
+          <li><b>Agent 預設唯讀</b>：要寫入筆記，一定先問使用者。</li>
+          <li><b>沒有 AI 也能用</b>：沒裝 Ollama 時，其他功能照常運作。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:1.5mm">人機協作開發</h3>
+        <p class="small">我負責需求、架構、取捨與驗收；Claude Code 在計畫內實作。每個任務先寫計畫、經我同意才動手，完成前必須通過測試。</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>32</b><span>份實作計畫</span></div>
+        <div class="stat"><b>805</b><span>個自動測試</span></div>
+        <div class="stat"><b>3</b><span>平台 CI</span></div>
+        <div class="stat"><b>3</b><span>個正式版本</span></div>
+      </div>
+    </section>
+
+    <!-- 03 Output -->
+    <section>
+      <h2><span class="no">03</span>產出<span class="q">AI Agent 怎麼運作？</span></h2>
+      <img class="shot" src="assets/app.png" alt="Knowmon main window" style="height:98mm;object-fit:cover;object-position:top left">
+      <div class="flow">
+        <div class="step"><span class="tag">輸入</span><h4>一句話交代任務</h4><p>「把上個月的日記整理成一篇摘要筆記」</p></div>
+        <div class="step"><span class="tag">規劃</span><h4>模型選工具</h4><p>列出期間筆記、搜尋、讀取、找相關筆記；最多 5 次</p></div>
+        <div class="step"><span class="tag">程式</span><h4>換算時間</h4><p>「上個月」→ 10/01–10/31，不讓模型自己算</p></div>
+        <div class="step gate"><span class="tag">人工核准</span><h4>寫入提案</h4><p>可先修改；按 Apply 才寫入，拒絕則什麼都不改</p></div>
+        <div class="step"><span class="tag">輸出</span><h4>新筆記＋回答</h4><p>回答附可點擊的筆記連結</p></div>
+      </div>
+      <div class="agent-shots">
+        <figure><img class="shot" src="assets/agent-steps.png" alt="Agent steps"><figcaption>每一步工具呼叫都即時顯示，可展開查看參數與結果。</figcaption></figure>
+        <figure><img class="shot" src="assets/agent-approval.png" alt="Agent approval card"><figcaption>寫入前的核准卡片：路徑與內容都能先修改。</figcaption></figure>
+      </div>
+      <div>
+        <h3 style="margin-bottom:1mm">迭代歷程</h3>
+        <div class="timeline">
+          <div class="tl"><b>10 月上旬</b>編輯器、雙向連結、圖譜、時間層</div>
+          <div class="tl"><b>10 月中旬</b>本地 LLM、問答、Agent</div>
+          <div class="tl rel"><b>11/17 v0.1.0</b>三平台安裝檔與 CI</div>
+          <div class="tl"><b>11/20</b>可選雲端模型；招募測試者</div>
+          <div class="tl rel"><b>11/27 v0.2.0</b>交給測試者試用</div>
+          <div class="tl rel"><b>12/14 v0.3.0</b>![[嵌入]]、Hybrid links、Git 同步</div>
+        </div>
+      </div>
+      <div class="models">
+        <span class="small" style="font-weight:800">對話模型：</span>
+        <span class="m">qwen3:8b</span><span class="why">太慢、吃光 16 GB →</span>
+        <span class="m">qwen3.5:2b</span><span class="why">快，但會提早作答 →</span>
+        <span class="m">Gemini（雲端）</span><span class="why">後期測試改用</span>
+      </div>
+    </section>
+
+    <!-- 04 Impact -->
+    <section>
+      <h2><span class="no">04</span>影響<span class="q">測試者怎麼說？</span></h2>
+      <div class="funnel">
+        <div><b>68</b><span>Threads 招募貼文按讚</span></div>
+        <div><b>5–7</b><span>位測試者</span></div>
+        <div><b>2</b><span>份問卷已回收（期中）</span></div>
+      </div>
+      <div class="card sus">
+        <div class="big">61<small> / 100</small></div>
+        <div>
+          <h3>SUS 易用性分數（兩人平均）</h3>
+          <div class="meter"><div class="fill"></div><div class="mark"><span>一般水準 68</span></div></div>
+          <div class="meter-scale"><span>0</span><span>個別分數：60、62.5</span><span>100</span></div>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><b>5 / 5</b><span>兩人都認為「筆記維持純 Markdown」非常重要</span></div>
+        <div class="kpi"><b>0 次</b><span>當機或需要重新啟動</span></div>
+        <div class="kpi"><b>3、7</b><span>推薦給朋友的意願（0–10 分）</span></div>
+      </div>
+      <blockquote>我覺得我以及我身邊的朋友不太在意資料外流的問題。<cite>— 測試者 A（Obsidian 使用者）</cite></blockquote>
+      <blockquote>我沒有要求他做什麼，因為我擔心他弄壞我的筆記。<cite>— 測試者 A，談 Agent</cite></blockquote>
+      <blockquote>Agent 的核准卡片很有用；但同時編輯時會覆蓋檔案的問題要先修好，我才會用它管理重要的筆記。<cite>— 測試者 B（譯自英文）</cite></blockquote>
+      <div>
+        <h3 style="margin-bottom:2mm">測試者最想要的下一個功能</h3>
+        <div class="wants"><span><b>範本</b>（兩人都選）</span><span>外掛</span><span>白板</span><span>每日筆記</span></div>
+        <p class="small muted" style="margin-top:2mm">會不會換掉現在的筆記軟體？A：不會；B：會搭配使用。</p>
+      </div>
+      <div class="panel" style="display:flex;flex-direction:column;gap:2.5mm">
+        <h3>回饋帶來的改變</h3>
+        <div class="change"><span>A 的上課筆記大量使用 ![[圖片]]，無法顯示</span><span class="arrow">→</span><span><span class="badge ok">10 天內完成</span><br>v0.3.0 支援 Obsidian 嵌入語法</span></div>
+        <div class="change"><span>B 以受控實驗發現：外部同時修改時，自動存檔會覆蓋檔案</span><span class="arrow">→</span><span><span class="badge todo">尚未修正</span><br>列為最優先處理</span></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= Honest conclusion ================= -->
+  <div class="conclusion">
+    <div>
+      <h2><span class="no">05</span>誠實的結論：三個假設的驗證</h2>
+      <div class="verdicts">
+        <div class="verdict"><span class="v part">H1 部分成立</span><span>工作時段連結運作正確，但對圖譜美觀的貢獻大於實用性。有反向連結與語意連結就夠了，回顧時間可以靠版本控制；多種連結反而拉高了學習門檻。</span></div>
+        <div class="verdict"><span class="v no">H2 不成立</span><span>多數人在意的是備份與傳輸有沒有加密、資料有沒有被蒐集，這些不需要本地模型。筆電跑得動的模型又慢又不準，後期我也改用 Gemini。</span></div>
+        <div class="verdict"><span class="v no">H3 不成立</span><span>約 2 萬行原始碼，一般使用者無法自行修改；真正能讓人客製的，是 Obsidian 的外掛。</span></div>
+      </div>
+    </div>
+    <div>
+      <h2>為什麼不延續</h2>
+      <p>本地筆記軟體的生態系已經被占滿，沒有完全獨立於既有產品的特色，就創造不了需求。後期加的 LaTeX、PDF 與圖片嵌入、Git 同步，讓 Knowmon 更接近我理想中的筆記軟體，但這些都是 Obsidian 透過外掛就能補上的地方。這學期的努力，<b class="hl">大多是「從 1 到 100」的修補，也就是在重複造輪子</b>。</p>
+      <p class="muted" style="margin-top:2mm">我認為要約 27B 以上的模型才能真正進入工作流程，而大多數人的電腦跑不動。</p>
+    </div>
+    <div>
+      <h2>下一次，我會</h2>
+      <ul class="plain">
+        <li><b class="hl">先找「從 0 到 1」的點子</b>，確認既有工具與外掛都做不到，再寫程式。</li>
+        <li><b class="hl">讓小模型專門化</b>：針對以圖譜與時間為基礎的檢索微調模型。</li>
+        <li><b class="hl">開發初期就訪談使用者</b>，不要等功能做完才測試。</li>
+        <li><b class="hl">人做判斷，AI 做實作</b>：方向、取捨與資料安全的責任，留給人。</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
