@@ -59,7 +59,7 @@ Knowmon rebuilds the index automatically; semantic vectors are recomputed in the
 ## Backup and sync
 
 - **Backups**: back up the whole vault folder, **including `.knowmon/events.jsonl`**. `index.db` can be skipped.
-- **git**: add `.knowmon/index.db*` to `.gitignore`; commit everything else.
+- **git**: add `.knowmon/index.db*` to `.gitignore`; commit everything else. Knowmon can do this for you: see [Git sync](git-sync.md).
 - **Cloud sync** (Dropbox, Syncthing, …): works, but avoid having the same vault open on two computers **at the same time**, or `events.jsonl` may conflict.
 
 ```gitignore

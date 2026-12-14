@@ -1,10 +1,11 @@
-// The settings button at the bottom left: gear → small menu opening the "Time & links" or "AI" settings dialog
+// The settings button at the bottom left: gear → small menu opening the "Time & links", "AI" or "Git sync" dialog
 import { useEffect, useRef, useState } from 'react'
 import { SettingsIcon } from './icons'
 
 export interface SettingsMenuProps {
   onTimeSettings: () => void
   onAiSettings: () => void
+  onGitSync: () => void
   /** AI settings can't open until the AI status has loaded (the dialog needs the current settings) */
   aiDisabled: boolean
 }
@@ -64,6 +65,13 @@ export function SettingsMenu(props: SettingsMenuProps): React.JSX.Element {
             }
           >
             AI…
+          </button>
+          <button
+            role="menuitem"
+            onClick={choose(props.onGitSync)}
+            title="Commit and push this vault with git (Ctrl+Shift+C)"
+          >
+            Git sync…
           </button>
         </div>
       )}

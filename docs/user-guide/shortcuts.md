@@ -35,6 +35,15 @@ These work everywhere, including inside the editor, and take priority over edito
 | `Ctrl+Shift+A` | Open Chat and focus the input                         |
 | `Ctrl+Shift+G` | Open the Agent and focus the input                    |
 
+### Git sync
+
+| Shortcut                           | Action                                     |
+| ---------------------------------- | ------------------------------------------ |
+| `Ctrl+Shift+C`                     | Open the Git sync dialog (commit and push) |
+| `Ctrl+Enter` (in the dialog)       | Commit with the message typed              |
+| `Ctrl+Shift+Enter` (in the dialog) | Commit, then push                          |
+| `Esc` (in the dialog)              | Close it                                   |
+
 ## Editor
 
 ### Knowmon-specific

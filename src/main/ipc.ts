@@ -11,6 +11,7 @@ import type {
   AnswerChunk,
   ChatTurn,
   DateRange,
+  GitSetup,
   LlmStatus,
   RetrieveOptions,
   SummaryChunk,
@@ -193,6 +194,23 @@ export function registerIpc(ctx: IpcContext): void {
   )
   ipcMain.handle(IPC.llmCancel, (_e, id: unknown) => requireLlm().cancel(String(id ?? '')))
 
+  ipcMain.handle(IPC.gitStatus, () => requireVault().gitStatus())
+  ipcMain.handle(IPC.gitSetup, (_e, input: unknown) => requireVault().gitSetup(gitSetup(input)))
+  ipcMain.handle(IPC.gitCommit, async (_e, message: unknown) => {
+    const vault = requireVault()
+    await vault.gitCommit(typeof message === 'string' ? message : '')
+    return vault.gitStatus()
+  })
+  ipcMain.handle(IPC.gitPush, async () => {
+    const vault = requireVault()
+    await vault.gitPush()
+    return vault.gitStatus()
+  })
+  ipcMain.handle(IPC.gitSuggest, () => {
+    requireVault()
+    return requireLlm().commitMessage()
+  })
+
   ipcMain.handle(IPC.exportPdf, async (event, input: unknown): Promise<string | null> => {
     const opts = pdfExportOptions(input)
     const win = BrowserWindow.fromWebContents(event.sender)
@@ -212,6 +230,17 @@ export function registerIpc(ctx: IpcContext): void {
     lastExportDir = dirname(file)
     return file
   })
+}
+
+/** Git setup from the renderer: only known string fields */
+function gitSetup(input: unknown): GitSetup {
+  if (!input || typeof input !== 'object') return {}
+  const o = input as Record<string, unknown>
+  const out: GitSetup = {}
+  if (typeof o.remote === 'string') out.remote = o.remote
+  if (typeof o.name === 'string') out.name = o.name
+  if (typeof o.email === 'string') out.email = o.email
+  return out
 }
 
 /** A confirmation result from the renderer; anything invalid counts as a rejection */

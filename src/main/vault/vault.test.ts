@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -491,3 +492,33 @@ describe('watcher', () => {
     expect(await v.assets()).toContain('Lab/circuit.png')
   }, 10_000)
 })
+
+describe.skipIf(spawnSync('git', ['--version']).status !== 0)(
+  'git sync',
+  { timeout: 30_000 },
+  () => {
+    it('a commit waits for a write already in the queue', async () => {
+      const saved = process.env.GIT_CONFIG_GLOBAL
+      const cfg = path.join(root, '.knowmon', 'test-gitconfig')
+      try {
+        fs.mkdirSync(path.dirname(cfg), { recursive: true })
+        fs.writeFileSync(cfg, '')
+        process.env.GIT_CONFIG_GLOBAL = cfg
+        const v = await open()
+        await v.gitSetup({ name: 'T', email: 't@example.com' })
+        const write = v.write('Welcome.md', '# Welcome\n\nSaved just before the commit.\n')
+        const commit = v.gitCommit('Snapshot')
+        await Promise.all([write, commit])
+        const committed = spawnSync('git', ['show', 'HEAD:Welcome.md'], {
+          cwd: root,
+          encoding: 'utf8'
+        })
+        expect(committed.stdout).toContain('Saved just before the commit.')
+        expect((await v.gitStatus()).changes).toEqual([])
+      } finally {
+        if (saved === undefined) delete process.env.GIT_CONFIG_GLOBAL
+        else process.env.GIT_CONFIG_GLOBAL = saved
+      }
+    })
+  }
+)

@@ -353,6 +353,39 @@ export interface VaultChange {
   path: string
 }
 
+/** Kind of an uncommitted change shown in the git dialog (added with the user's approval, 2026-12-14) */
+export type GitChangeKind = 'added' | 'modified' | 'deleted' | 'renamed'
+
+/** Git sync state of the vault (added with the user's approval, 2026-12-14) */
+export interface GitStatus {
+  /** git could be run (`git --version` works) */
+  available: boolean
+  /** The vault root is itself the top level of a git repository */
+  repo: boolean
+  /** Set when the vault sits inside another repository: its top level (sync is refused) */
+  parentRepo: string | null
+  branch: string | null
+  /** URL of `origin`, null when none */
+  remote: string | null
+  /** user.name / user.email as git resolves them for this repo; null when either is missing */
+  identity: { name: string; email: string } | null
+  /** Uncommitted changes outside `.knowmon/` (vault-relative paths) */
+  changes: { path: string; kind: GitChangeKind }[]
+  /** There are uncommitted changes anywhere, `.knowmon/` included (whether Commit is enabled) */
+  dirty: boolean
+  /** Commits not pushed yet; null when the branch has no upstream (never pushed) */
+  ahead: number | null
+}
+
+/** Git sync setup (added with the user's approval, 2026-12-14) */
+export interface GitSetup {
+  /** Sets or replaces `origin`; an empty string removes it */
+  remote?: string
+  /** Written to the repo's local config (`git config user.name/user.email`) */
+  name?: string
+  email?: string
+}
+
 /** Options for exporting the print layout to PDF (added with the user's approval, 2026-11-30) */
 export interface PdfExportOptions {
   /** Suggested file name for the Save dialog; ".pdf" is added if missing, path separators are removed */
@@ -437,6 +470,18 @@ export interface KnowmonAPI {
     onAgent(cb: (c: AgentChunk) => void): () => void
     /** Answers a write proposal (AgentStep.status = 'confirm') */
     confirm(id: string, step: number, decision: AgentDecision): Promise<void>
+  }
+  /** Git sync: commit and push the vault with the system git (added with the user's approval, 2026-12-14) */
+  git: {
+    status(): Promise<GitStatus>
+    /** `git init` when needed, adds the ignore lines to .gitignore, then applies the setup */
+    setup(s: GitSetup): Promise<GitStatus>
+    /** Stages everything (`git add -A`) and commits; throws when there is nothing to commit */
+    commit(message: string): Promise<GitStatus>
+    /** `git push -u origin HEAD` */
+    push(): Promise<GitStatus>
+    /** A one-line English message from the staged diff, made by the current chat provider */
+    suggestMessage(): Promise<string>
   }
   export: {
     /**

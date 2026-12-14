@@ -63,7 +63,9 @@ import { HybridLinksPanel } from './components/HybridLinksPanel'
 import { FileTree } from './components/FileTree'
 import { QuickSwitcher } from './components/QuickSwitcher'
 import { SearchPanel } from './components/SearchPanel'
+import { GitBadgeButton, GitDialog } from './components/GitSync'
 import { SettingsMenu } from './components/SettingsMenu'
+import { useGitStatus } from './components/useGitStatus'
 import { Splitter } from './components/Splitter'
 import { TimeSettingsDialog } from './components/TimeSettingsDialog'
 import {
@@ -209,6 +211,9 @@ function App(): React.JSX.Element {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false)
   const llmStatus = useLlmStatus(vault)
+  const gitSync = useGitStatus(vault)
+  const scheduleGitStatus = gitSync.schedule
+  const [gitOpen, setGitOpen] = useState(false)
   const [summary, setSummary] = useState<SummaryState | null>(null)
   const [summaryLanguage, setSummaryLanguage] = useState(loadSummaryLanguage)
   const [aiMode, setAiMode] = useState<AiMode>(loadAiMode)
@@ -393,11 +398,12 @@ function App(): React.JSX.Element {
         async (p, c) => {
           await window.api.notes.write(p, c)
           setIndexVersion((v) => v + 1)
+          scheduleGitStatus()
         },
         500,
         showError
       ),
-    [showError]
+    [showError, scheduleGitStatus]
   )
 
   const refreshTree = useCallback(async () => {
@@ -803,6 +809,7 @@ function App(): React.JSX.Element {
       else if (e.shiftKey && key === 's') void summarize()
       else if (e.shiftKey && key === 'a') openChat()
       else if (e.shiftKey && key === 'g') openAgent()
+      else if (e.shiftKey && key === 'c') setGitOpen(true)
       else if (e.shiftKey) return
       else if (key === 'e') togglePreview()
       else if (key === 'o') openSwitcher(false)
@@ -983,6 +990,7 @@ function App(): React.JSX.Element {
               <SettingsMenu
                 onTimeSettings={openSettings}
                 onAiSettings={() => setLlmSettingsOpen(true)}
+                onGitSync={() => setGitOpen(true)}
                 aiDisabled={!llmStatus}
               />
               <LlmBadge
@@ -1002,6 +1010,7 @@ function App(): React.JSX.Element {
                   chooseSideTab('ai')
                 }}
               />
+              <GitBadgeButton status={gitSync.status} onClick={() => setGitOpen(true)} />
             </footer>
           </aside>
           <Splitter
@@ -1246,6 +1255,14 @@ function App(): React.JSX.Element {
           status={llmStatus}
           onSave={saveLlmSettings}
           onClose={() => setLlmSettingsOpen(false)}
+        />
+      )}
+      {gitOpen && vault && (
+        <GitDialog
+          git={gitSync}
+          llm={llmStatus}
+          flush={() => autosave.flush()}
+          onClose={() => setGitOpen(false)}
         />
       )}
       {switcher && (

@@ -37,6 +37,7 @@ Knowmon is a local-first Markdown note-taking app. Your notes are plain `.md` fi
 
 - [Keyboard shortcuts](shortcuts.md)
 - [Files and data](files-and-data.md): where things are stored, backups, using other tools
+- [Git sync](git-sync.md): commit and push your vault to a git remote from inside Knowmon
 - [FAQ](faq.md)
 
 ## A few core ideas

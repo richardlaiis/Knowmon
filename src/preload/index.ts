@@ -75,6 +75,13 @@ const api: KnowmonAPI = {
   },
   export: {
     pdf: (opts) => ipcRenderer.invoke(IPC.exportPdf, opts)
+  },
+  git: {
+    status: () => ipcRenderer.invoke(IPC.gitStatus),
+    setup: (s) => ipcRenderer.invoke(IPC.gitSetup, s),
+    commit: (message) => ipcRenderer.invoke(IPC.gitCommit, message),
+    push: () => ipcRenderer.invoke(IPC.gitPush),
+    suggestMessage: () => ipcRenderer.invoke(IPC.gitSuggest)
   }
 }
 

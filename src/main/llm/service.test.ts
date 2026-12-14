@@ -1,6 +1,7 @@
 // LlmService integrated with Vault: connection status, background embedding, semantic edges, retrieval, summaries, Q&A (with a fake Ollama)
 // The sample notes are Chinese on purpose: summaries default to zh-TW, Chinese questions exercise keyword extraction and
 // time phrases (上個月), and the fake embeddings are character-based, so the semantic tests rely on shared CJK characters.
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -743,5 +744,61 @@ describe('cloud chat providers', () => {
     expect(agentChunks.filter((c) => c.id === id).at(-1)?.error).toBe(
       'The chat model gpt-x does not support tool calling. Choose a model with tool support in Settings.'
     )
+  })
+})
+
+const hasGit = spawnSync('git', ['--version']).status === 0
+
+describe.skipIf(!hasGit)('commit messages', { timeout: 30_000 }, () => {
+  const savedEnv: Record<string, string | undefined> = {}
+  let cfg = ''
+
+  beforeEach(() => {
+    // Keep the user's own git config out of the test
+    for (const k of ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM']) savedEnv[k] = process.env[k]
+    cfg = path.join(root, '..', `${path.basename(root)}-gitconfig`)
+    fs.writeFileSync(cfg, '')
+    process.env.GIT_CONFIG_GLOBAL = cfg
+    process.env.GIT_CONFIG_NOSYSTEM = '1'
+  })
+
+  afterEach(() => {
+    fs.rmSync(cfg, { force: true })
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  })
+
+  it('asks the chat model with the staged diff and returns one clean line', async () => {
+    const { v, s } = await start()
+    await until(() => s.status().ollamaOnline)
+    await v.gitSetup({ name: 'T', email: 't@example.com' })
+    await v.gitCommit('Start')
+    write('跑步.md', '# 跑步\n\n早上跑步十公里。')
+    ollama.chatCalls = []
+    ollama.replies = ['"Update running distance."\nextra line']
+    expect(await s.commitMessage()).toBe('Update running distance')
+    const user = ollama.chatCalls[0].at(-1)?.content ?? ''
+    expect(user).toContain('跑步.md')
+    expect(user).toContain('十公里')
+  })
+
+  it('does not ask a model when only editing history changed', async () => {
+    const { v, s } = await start()
+    await until(() => s.status().ollamaOnline)
+    await v.gitSetup({ name: 'T', email: 't@example.com' })
+    await v.gitCommit('Start')
+    fs.appendFileSync(path.join(root, '.knowmon', 'events.jsonl'), '{"op":"open"}\n')
+    ollama.chatCalls = []
+    expect(await s.commitMessage()).toBe('Update editing history')
+    expect(ollama.chatCalls).toHaveLength(0)
+  })
+
+  it('explains that Ollama is needed when it is offline', async () => {
+    ollama.online = false
+    const { v, s } = await start()
+    await v.gitSetup({})
+    await expect(s.commitMessage()).rejects.toThrow(/Ollama is not running/)
   })
 })

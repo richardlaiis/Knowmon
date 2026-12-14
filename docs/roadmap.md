@@ -179,6 +179,7 @@ Done when: all three platforms have installable, fully functional (including AI)
 - [x] Image layout: `![[x.png|center|50%]]` (left / center / right on its own row, width as a share of the note) and a hover toolbar that writes those options, in the editor and in PDF export (2026-12-14, see `docs/plans/image-layout.md`)
 - [x] Add file button in the sidebar header (next to New note / New folder): copies Markdown notes, PDFs and images into the current note's folder; the file tree's Add file… accepts images too (2026-12-14, see `docs/plans/add-file-button.md`)
 - [x] Images in the file tree with their own tab (fit / actual size); pasted and inserted files saved next to the note (no `attachments/` folder); a distinct upload icon for Add file (2026-12-14, see `docs/plans/images-in-tree.md`)
+- [x] Git sync: turn the vault into a git repository, add a remote, commit (own message or AI-generated) and push from a dialog (`Ctrl+Shift+C`) with a status badge in the sidebar; commit and push only, no branches or pulling (2026-12-14, see `docs/plans/git-sync.md`)
 - [ ] Settings page: combine the time and Semantic parameters, AI settings, theme and interface preferences
 - [ ] Performance: first measure 1000 and 3000 notes with `scripts/gen-vault.mjs`, then set targets (known weak spots: graph hover, first-time indexing)
 - [ ] Installers: Windows and macOS packaging (must build on each OS or in CI), license (LICENSE), version number, and update the installation page of the user guide

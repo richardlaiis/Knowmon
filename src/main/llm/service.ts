@@ -56,6 +56,12 @@ import {
   TRUNCATED_NOTICE
 } from './ask'
 import { chatBudget, type ChatBudget } from './budget'
+import {
+  buildCommitPrompt,
+  cleanCommitMessage,
+  COMMIT_DIFF_MAX,
+  HISTORY_ONLY_MESSAGE
+} from './commitMessage'
 import { retrieve } from './retrieve'
 import { summarize, type Chat } from './summarize'
 
@@ -431,6 +437,41 @@ export class LlmService {
   /** Answers an agent write proposal; ignored when nothing is waiting any more (stopped, or answered twice) */
   confirm(id: string, step: number, decision: AgentDecision): void {
     this.confirmations.get(`${id}:${step}`)?.(decision)
+  }
+
+  /**
+   * A one-line English commit message for the vault's uncommitted changes (stages everything first).
+   * Not streamed: the answer is a single line. When only Knowmon's own files changed, no model is asked.
+   */
+  async commitMessage(): Promise<string> {
+    const vault = this.requireVault()
+    if (this.settings.provider === 'ollama' && !this.ollamaOnline)
+      throw new Error(
+        'Ollama is not running. Start it, or choose a cloud provider in AI settings, to generate a message.'
+      )
+    const { client, model } = this.chatTarget()
+    const limit = Math.min(this.budget().summaryDirect, COMMIT_DIFF_MAX)
+    const { stat, diff, cut } = await vault.gitStagedDiff(limit)
+    if (!stat) return HISTORY_ONLY_MESSAGE
+    const id = crypto.randomUUID()
+    const ac = new AbortController()
+    this.requests.set(id, ac)
+    try {
+      const raw = await client.chat(
+        model,
+        buildCommitPrompt(stat, diff, cut),
+        this.chatOptions(ac.signal, undefined, 0.2, () => {})
+      )
+      const msg = cleanCommitMessage(raw)
+      if (!msg)
+        throw new Error('The model returned an empty message. Try again or write one yourself.')
+      return msg
+    } catch (e) {
+      this.onChatError(e)
+      throw e
+    } finally {
+      this.requests.delete(id)
+    }
   }
 
   cancel(id: string): void {

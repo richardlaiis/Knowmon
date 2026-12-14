@@ -225,6 +225,20 @@ Needs an OpenAI or Gemini API key. Without one, run through it with Custom and O
 | 91  | In the right panel's Local graph, click "PDF"                                                               | One page with the local graph and labels; the file name is `<note> – local graph.pdf`                                                                                                                                                      |
 | 92  | Cancel the Save dialog; press `Ctrl+P` on the timeline tab                                                  | Nothing is written and no notice appears; on the timeline nothing happens                                                                                                                                                                  |
 
+### Git sync
+
+Use a copy (`cp -r test-vault ~/knowmon-test-vault`) and a local bare remote: `git init --bare -b main ~/knowmon-remote.git`.
+
+| #   | Action                                                                                                   | Expected result                                                                                                                 |
+| --- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 93  | Open the in-repo `test-vault/` directly, Settings → Git sync…                                            | The dialog says the vault is inside another git repository, names it, and offers no setup                                       |
+| 94  | Open `~/knowmon-test-vault`, Settings → Git sync…, enter `file:///home/<you>/knowmon-remote.git`, Enable | The dialog lists the notes as changes; a badge appears at the bottom of the sidebar; `.gitignore` contains `.knowmon/index.db*` |
+| 95  | Type a message, `Ctrl+Shift+Enter`                                                                       | "Committed and pushed."; the badge says Synced; `git -C ~/knowmon-remote.git log --stat` shows `events.jsonl` but no `index.db` |
+| 96  | Open a few notes without editing them                                                                    | The badge stays Synced                                                                                                          |
+| 97  | Edit a note, `Ctrl+Shift+C` straight away, Generate with AI                                              | The note's edit is in the change list and the message (one English line) describes it                                           |
+| 98  | Stop Ollama (provider Ollama) and reopen the dialog                                                      | Generate with AI is disabled with the reason as tooltip; typing a message and Commit still works                                |
+| 99  | Push a commit to the bare remote from another clone, then Commit & Push in Knowmon                       | Committed locally; an inline error explains that the remote has commits Knowmon can't merge                                     |
+
 ### Performance test on a large vault
 
 ```bash

@@ -37,5 +37,10 @@ export const IPC = {
   llmAgent: 'llm:agent',
   llmAgentChunk: 'llm:agentChunk',
   llmConfirm: 'llm:confirm',
-  exportPdf: 'export:pdf'
+  exportPdf: 'export:pdf',
+  gitStatus: 'git:status',
+  gitSetup: 'git:setup',
+  gitCommit: 'git:commit',
+  gitPush: 'git:push',
+  gitSuggest: 'git:suggest'
 } as const

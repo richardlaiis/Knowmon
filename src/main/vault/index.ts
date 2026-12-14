@@ -6,6 +6,8 @@ import path from 'node:path'
 import type {
   ActivityEvent,
   Backlink,
+  GitSetup,
+  GitStatus,
   GraphData,
   Note,
   NoteEventKind,
@@ -43,6 +45,7 @@ import { EventsLog, movedPath, replay } from '../db/events-log'
 import { searchNotes } from '../db/search'
 import { countLinks, parseNote } from '../indexer'
 import { chunkMarkdown } from '../indexer/chunk'
+import * as git from '../git'
 import {
   MAX_ATTACHMENT_BYTES,
   attachmentFileName,
@@ -449,6 +452,28 @@ export class Vault {
   }
 
   /** Brings the DB in line with the disk and returns the detected changes. Every external change goes through here. */
+  // Git sync (src/main/git). Status, setup, commit and the staged diff run in the queue, so a commit never
+  // captures a file halfway through a write. Push doesn't: it only reads .git and can take seconds on the network.
+  gitStatus(): Promise<GitStatus> {
+    return this.exclusive(() => git.status(this.root))
+  }
+
+  gitSetup(s: GitSetup): Promise<GitStatus> {
+    return this.exclusive(() => git.setup(this.root, s))
+  }
+
+  gitCommit(message: string): Promise<void> {
+    return this.exclusive(() => git.commit(this.root, message))
+  }
+
+  gitStagedDiff(limit: number): Promise<git.StagedDiff> {
+    return this.exclusive(() => git.stagedDiff(this.root, limit))
+  }
+
+  gitPush(): Promise<void> {
+    return git.push(this.root)
+  }
+
   reconcile(): Promise<VaultChange[]> {
     return this.exclusive(() => this.reconcileNow())
   }

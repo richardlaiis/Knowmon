@@ -2146,6 +2146,127 @@ body.resizing canvas {
   color: var(--fg);
 }
 
+/* Git sync: footer badge and dialog */
+.git-badge {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.git-badge:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.dialog.git-dialog {
+  width: min(540px, 92vw);
+}
+
+.git-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.git-remote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.git-remote-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.git-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.git-identity .field-help {
+  flex-basis: 100%;
+}
+
+.git-identity input,
+.git-message {
+  font: inherit;
+  font-size: 14px;
+  color: var(--fg);
+  background: var(--bg-side);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+
+.git-identity input {
+  flex: 1;
+  min-width: 120px;
+}
+
+.git-message {
+  resize: vertical;
+  min-height: 3.5em;
+}
+
+.git-changes {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 180px;
+  overflow: auto;
+  list-style: none;
+  font-size: 13px;
+  background: var(--bg-side);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.git-changes li {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.git-kind {
+  width: 1em;
+  font-family: monospace;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.git-kind.added {
+  color: var(--edge-day);
+}
+
+.git-kind.deleted {
+  color: var(--danger);
+}
+
+.git-ai {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.git-feedback {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 .ai-panel {
   flex: 1;
   min-height: 0;
