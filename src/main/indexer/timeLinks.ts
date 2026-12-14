@@ -1,6 +1,6 @@
 // Derives time edges (same_session, same_day, sequence) from notes and edit events. Pure functions, no DB access.
 import { dayNumber, sessionize } from '../../shared/time'
-import type { TimeSettings } from '../../shared/types'
+import type { TimeContext, TimeContextNote, TimeSettings } from '../../shared/types'
 
 export type TimeLinkType = 'same_session' | 'same_day' | 'sequence'
 
@@ -88,19 +88,96 @@ export function sequenceLinks(notes: readonly TimeNote[]): TimeLink[] {
   const folders = new Map<string, TimeNote[]>()
   for (const n of notes) {
     if (n.eventDate === null) continue
-    const folder = n.path.slice(0, Math.max(0, n.path.lastIndexOf('/')))
+    const folder = folderOf(n.path)
     const list = folders.get(folder) ?? []
     list.push(n)
     folders.set(folder, list)
   }
   const out: TimeLink[] = []
   for (const list of folders.values()) {
-    list.sort((a, b) => compare(a.eventDate!, b.eventDate!) || compare(a.path, b.path))
+    list.sort(byDateThenPath)
     for (let i = 1; i < list.length; i++) {
       out.push({ src: list[i - 1].id, dst: list[i].id, type: 'sequence', weight: 1 })
     }
   }
   return out
+}
+
+/** The folder a note is in ('' = the vault root): the "topic" of sequence edges */
+function folderOf(path: string): string {
+  return path.slice(0, Math.max(0, path.lastIndexOf('/')))
+}
+
+/** Sequence order: event date, then path within a day (both notes must have an event date) */
+function byDateThenPath(a: TimeNote, b: TimeNote): number {
+  return compare(a.eventDate!, b.eventDate!) || compare(a.path, b.path)
+}
+
+export interface ContextNote extends TimeNote {
+  title: string
+}
+
+export function emptyTimeContext(): TimeContext {
+  return { eventDate: null, previous: null, next: null, sameDay: [], sessions: [] }
+}
+
+/**
+ * The time context of one note for the Time panel, by the same rules as deriveTimeLinks:
+ * its sessions (with the other notes edited in each), same_day notes and its sequence neighbors.
+ * edits must be all edit events in the vault sorted by time, since other notes' edits decide where sessions split.
+ */
+export function noteTimeContext(
+  noteId: number,
+  notes: readonly ContextNote[],
+  edits: readonly EditEvent[],
+  settings: TimeSettings
+): TimeContext {
+  const byId = new Map(notes.map((n) => [n.id, n]))
+  const self = byId.get(noteId)
+  if (!self) return emptyTimeContext()
+  const brief = (n: ContextNote): TimeContextNote => ({
+    path: n.path,
+    title: n.title,
+    eventDate: n.eventDate
+  })
+
+  const sessions: TimeContext['sessions'] = []
+  for (const session of sessionize(edits, settings.sessionGapMinutes * 60_000)) {
+    if (!session.some((e) => e.noteId === noteId)) continue
+    const ids = [...new Set(session.map((e) => e.noteId))].filter((id) => byId.has(id))
+    const batch = ids.length > settings.sessionMaxNotes
+    sessions.push({
+      start: session[0].ts,
+      end: session[session.length - 1].ts,
+      noteCount: ids.length,
+      batch,
+      notes: batch ? [] : ids.filter((id) => id !== noteId).map((id) => brief(byId.get(id)!))
+    })
+  }
+  sessions.reverse()
+
+  if (self.eventDate === null) return { ...emptyTimeContext(), sessions }
+
+  const day = dayNumber(self.eventDate)
+  const sameDay = notes
+    .filter((n) => n.id !== noteId && n.eventDate !== null)
+    .map((n) => ({ n, apart: Math.abs(dayNumber(n.eventDate!) - day) }))
+    .filter((x) => x.apart <= settings.sameDayWindowDays)
+    .sort((a, b) => a.apart - b.apart || compare(a.n.path, b.n.path))
+    .map((x) => brief(x.n))
+
+  const folder = folderOf(self.path)
+  const chain = notes
+    .filter((n) => n.eventDate !== null && folderOf(n.path) === folder)
+    .sort(byDateThenPath)
+  const i = chain.findIndex((n) => n.id === noteId)
+  return {
+    eventDate: self.eventDate,
+    previous: i > 0 ? brief(chain[i - 1]) : null,
+    next: i < chain.length - 1 ? brief(chain[i + 1]) : null,
+    sameDay,
+    sessions
+  }
 }
 
 function compare(a: string, b: string): number {

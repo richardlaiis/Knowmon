@@ -49,6 +49,13 @@ export function pageTops(pages: PageSize[], scale: number): number[] {
   return tops
 }
 
+/** Scroll position that puts page (1-based, clamped to the document) at the top of the view, just below the gap */
+export function pageScrollTop(tops: number[], page: number): number {
+  if (tops.length === 0) return 0
+  const i = Math.min(tops.length, Math.max(1, Math.floor(page))) - 1
+  return Math.max(0, tops[i] - PAGE_GAP)
+}
+
 /**
  * The 1-based page number shown as "current" for a scroll position: the last page whose top is above the middle of the view.
  * 0 when there are no pages.

@@ -9,17 +9,18 @@ import {
   markdownSupport,
   toggleTask
 } from './livePreview'
-import { ImageWidget, notePath } from './images'
+import { createLinkResolver } from '../../shared/links'
+import { embedResolver, ImageWidget, MissingEmbedWidget, notePath } from './images'
 import { PdfEmbedWidget } from './pdfEmbed'
 
 /** Builds a state with ‸ marking the cursor, making sure the whole document is parsed */
-function stateOf(src: string, path = 'note.md'): EditorState {
+function stateOf(src: string, path = 'note.md', assets: readonly string[] = []): EditorState {
   const cursor = src.indexOf('‸')
   const doc = cursor >= 0 ? src.slice(0, cursor) + src.slice(cursor + 1) : src
   const state = EditorState.create({
     doc,
     selection: EditorSelection.cursor(cursor >= 0 ? cursor : doc.length),
-    extensions: [markdownSupport(), notePath.of(path)]
+    extensions: [markdownSupport(), notePath.of(path), embedResolver.of(createLinkResolver(assets))]
   })
   ensureSyntaxTree(state, state.doc.length, 5000)
   return state
@@ -254,71 +255,140 @@ describe('toggleTask', () => {
   })
 })
 
-describe('PDF embeds', () => {
-  function pdfs(src: string, path?: string): { path: string; replaced: string }[] {
-    const state = stateOf(src, path)
-    const out: { path: string; replaced: string }[] = []
-    buildDecorations(state).between(0, state.doc.length, (from, to, d) => {
+describe('![](…) is not an embed', () => {
+  /** Every widget in the decorations (images, PDF previews, missing boxes) */
+  function widgets(src: string): unknown[] {
+    const state = stateOf(src, 'Journal/a.md', ['attachments/x.png', 'attachments/Paper.pdf'])
+    const out: unknown[] = []
+    buildDecorations(state).between(0, state.doc.length, (_from, _to, d) => {
       const w = (d.spec as { widget?: unknown }).widget
-      if (w instanceof PdfEmbedWidget)
-        out.push({ path: w.path, replaced: state.doc.sliceString(from, to) })
-      else if (w instanceof ImageWidget) throw new Error('A PDF must not become an image widget')
+      if (
+        w instanceof ImageWidget ||
+        w instanceof PdfEmbedWidget ||
+        w instanceof MissingEmbedWidget
+      )
+        out.push(w)
     })
     return out
   }
 
-  it('![](x.pdf) becomes a PDF preview, replacing the syntax unless the cursor is on it', () => {
-    expect(pdfs('![](../attachments/Paper.pdf)\n‸', 'Journal/a.md')).toEqual([
-      { path: 'attachments/Paper.pdf', replaced: '![](../attachments/Paper.pdf)' }
-    ])
-    expect(pdfs('![](Pa‸per.pdf)')).toEqual([{ path: 'Paper.pdf', replaced: '' }])
-    expect(pdfs('![](https://example.com/a.pdf)\n‸')).toEqual([])
+  it('standard image syntax stays source for images and PDFs (only ![[…]] embeds, user decision 2026-12-14)', () => {
+    expect(widgets('![Diagram](../attachments/x.png)\n![](../attachments/Paper.pdf)\n‸')).toEqual(
+      []
+    )
+    expect(widgets('![](<Pasted image 1.png>)\n‸')).toEqual([])
   })
 
   it('equal widgets compare equal, so CodeMirror keeps the loaded preview', () => {
     expect(new PdfEmbedWidget('a.pdf').eq(new PdfEmbedWidget('a.pdf'))).toBe(true)
     expect(new PdfEmbedWidget('a.pdf').eq(new PdfEmbedWidget('b.pdf'))).toBe(false)
+    expect(new PdfEmbedWidget('a.pdf', 2).eq(new PdfEmbedWidget('a.pdf', 3))).toBe(false)
+    expect(
+      new ImageWidget('a.png', '', { width: 100 }).eq(new ImageWidget('a.png', '', { width: 100 }))
+    ).toBe(true)
+    expect(
+      new ImageWidget('a.png', '', { align: 'center' }).eq(
+        new ImageWidget('a.png', '', { align: 'right' })
+      )
+    ).toBe(false)
+    expect(
+      new ImageWidget('a.png', '', { percent: 50 }).eq(
+        new ImageWidget('a.png', '', { percent: 60 })
+      )
+    ).toBe(false)
   })
 })
 
-describe('images', () => {
-  /** Image widget: path is the vault-relative path, replaced is the replaced source (an empty string when the cursor is on it) */
-  function images(src: string, path?: string): { path: string; alt: string; replaced: string }[] {
-    const state = stateOf(src, path)
-    const out: { path: string; alt: string; replaced: string }[] = []
+describe('![[…]] embeds (Obsidian syntax)', () => {
+  const assets = ['attachments/circuit.png', 'Lab 3/scope.jpg', 'Slides/L5.pdf']
+
+  /** Each embed widget: its kind and fields, and the source it replaces ('' = shown after the raw syntax) */
+  function embeds(src: string): Record<string, unknown>[] {
+    const state = stateOf(src, 'Course/note.md', assets)
+    const out: Record<string, unknown>[] = []
     buildDecorations(state).between(0, state.doc.length, (from, to, d) => {
       const w = (d.spec as { widget?: unknown }).widget
-      if (w instanceof ImageWidget) {
-        out.push({ path: w.path, alt: w.alt, replaced: state.doc.sliceString(from, to) })
-      }
+      const replaced = state.doc.sliceString(from, to)
+      if (w instanceof ImageWidget)
+        out.push({
+          image: w.path,
+          alt: w.alt,
+          width: w.layout.width,
+          height: w.layout.height,
+          ...(w.layout.align ? { align: w.layout.align } : {}),
+          ...(w.layout.percent ? { percent: w.layout.percent } : {}),
+          replaced
+        })
+      else if (w instanceof PdfEmbedWidget) out.push({ pdf: w.path, page: w.page, replaced })
+      else if (w instanceof MissingEmbedWidget)
+        out.push({ missing: w.target, kind: w.kind, replaced })
     })
     return out
   }
 
-  it('replaces the whole syntax with the image when the cursor is not on it', () => {
-    expect(images('Before ![Diagram](img/a.png) after\n‸')).toEqual([
-      { path: 'img/a.png', alt: 'Diagram', replaced: '![Diagram](img/a.png)' }
+  it('finds images by name anywhere in the vault, with sizes and alt text', () => {
+    expect(
+      embeds('A ![[circuit.png]] and ![[Scope.JPG|300x200]] ![[circuit.png|Fig 1]]\n‸')
+    ).toEqual([
+      {
+        image: 'attachments/circuit.png',
+        alt: '',
+        width: undefined,
+        height: undefined,
+        replaced: '![[circuit.png]]'
+      },
+      {
+        image: 'Lab 3/scope.jpg',
+        alt: '',
+        width: 300,
+        height: 200,
+        replaced: '![[Scope.JPG|300x200]]'
+      },
+      {
+        image: 'attachments/circuit.png',
+        alt: 'Fig 1',
+        width: undefined,
+        height: undefined,
+        replaced: '![[circuit.png|Fig 1]]'
+      }
     ])
   })
 
-  it('keeps the raw syntax with the image after it when the cursor is on it', () => {
-    expect(images('![Dia‸gram](a.png)')).toEqual([{ path: 'a.png', alt: 'Diagram', replaced: '' }])
+  it('passes alignment and percentage width to the image', () => {
+    expect(embeds('![[circuit.png|center|50%]]\n‸')).toEqual([
+      {
+        image: 'attachments/circuit.png',
+        alt: '',
+        width: undefined,
+        height: undefined,
+        align: 'center',
+        percent: 50,
+        replaced: '![[circuit.png|center|50%]]'
+      }
+    ])
   })
 
-  it("relative paths are based on the note's folder, supporting <> and %20", () => {
-    expect(images('![](../attachments/x.png)\n‸', 'Journal/a.md')[0].path).toBe('attachments/x.png')
-    expect(images('![](<Pasted image 1.png>)\n‸', 'Journal/a.md')[0].path).toBe(
-      'Journal/Pasted image 1.png'
+  it('PDFs get the inline preview with the page; missing files get a red box', () => {
+    expect(embeds('![[L5.pdf#page=3]]\n![[nope.png]]\n‸')).toEqual([
+      { pdf: 'Slides/L5.pdf', page: 3, replaced: '![[L5.pdf#page=3]]' },
+      { missing: 'nope.png', kind: 'image', replaced: '![[nope.png]]' }
+    ])
+  })
+
+  it('shows the raw syntax with the image after it while the cursor is on it', () => {
+    expect(embeds('![[circ‸uit.png|120]]')).toEqual([
+      { image: 'attachments/circuit.png', alt: '', width: 120, height: undefined, replaced: '' }
+    ])
+  })
+
+  it('note embeds stay wikilinks; embeds in code are left alone', () => {
+    expect(embeds('![[Deep Work]]\n`![[circuit.png]]`\n\n```\n![[circuit.png]]\n```\n‸')).toEqual(
+      []
     )
-    expect(images('![](a%20b.png "Title")\n‸')[0].path).toBe('a b.png')
-  })
-
-  it('URLs, absolute paths, paths escaping the vault, ![[x]] and images in code are not rendered', () => {
-    expect(images('![](https://example.com/a.png)\n‸')).toEqual([])
-    expect(images('![](/home/a.png)\n‸')).toEqual([])
-    expect(images('![](../a.png)\n‸', 'a.md')).toEqual([])
-    expect(images('![](notes.md)\n‸')).toEqual([])
-    expect(images('![[a.png]]\n‸')).toEqual([])
-    expect(images('`![](a.png)`\n\n```\n![](a.png)\n```\n‸')).toEqual([])
+    expect(
+      decos('![[Deep Work]]\n‸')
+        .filter((d) => d.cls === 'cm-lp-wikilink')
+        .map((d) => d.text)
+    ).toEqual(['Deep Work'])
   })
 })

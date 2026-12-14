@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  MAX_SCALE,
-  MIN_SCALE,
-  PAGE_GAP,
   clampScale,
   currentPage,
   fitWidthScale,
+  MAX_SCALE,
+  MIN_SCALE,
+  PAGE_GAP,
+  pageScrollTop,
   pageTops,
   stepZoom,
   zoomLabel
@@ -51,5 +52,22 @@ describe('PDF layout', () => {
   it('zoomLabel shows a whole percentage', () => {
     expect(zoomLabel(1.25)).toBe('125%')
     expect(zoomLabel(0.333)).toBe('33%')
+  })
+})
+
+describe('pageScrollTop', () => {
+  it('puts the page at the top of the view, clamped to the document', () => {
+    const tops = pageTops(
+      [
+        { width: 100, height: 200 },
+        { width: 100, height: 200 },
+        { width: 100, height: 200 }
+      ],
+      1
+    )
+    expect(pageScrollTop(tops, 1)).toBe(0)
+    expect(pageScrollTop(tops, 2)).toBe(tops[1] - PAGE_GAP)
+    expect(pageScrollTop(tops, 99)).toBe(tops[2] - PAGE_GAP)
+    expect(pageScrollTop([], 3)).toBe(0)
   })
 })

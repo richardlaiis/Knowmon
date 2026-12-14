@@ -40,12 +40,12 @@ In Knowmon, `Ctrl+G` opens the graph. Use `F3` / `Shift+F3` to find next / previ
 
 Check that:
 
-- You used `![caption](path)`, not `![[file name]]`.
-- The path is **relative to the note**. For a note in `Journal/` and an image in the root `attachments/` folder, write `../attachments/pic.png`.
-- It's not a web address or an absolute path.
+- You used `![[file name]]`, with the extension (`![[circuit.png]]`). Standard Markdown `![caption](path)` isn't shown as an image in Knowmon; rewrite it as `![[file name]]`.
+- The file is inside the vault, not in a hidden folder (one whose name starts with `.`).
+- It's not a web address.
 - You're not in source mode (`Ctrl+E`).
 
-A red "Image not found" means the syntax is fine but the file wasn't found. The same rules apply to embedded PDFs (`![](paper.pdf)`), which show "PDF not found" instead.
+A red "Image not found" means the syntax is fine but no file with that name was found in the vault. The same goes for embedded PDFs (`![[paper.pdf]]`), which show "PDF not found" instead.
 
 ### Tables aren't rendered
 

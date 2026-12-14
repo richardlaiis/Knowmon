@@ -95,6 +95,32 @@ describe('time edges', () => {
   })
 })
 
+describe('hybridLinks', () => {
+  it('lists sessions after in-app edits, follows renames, has no similar notes without embeddings, and is empty for unknown paths', async () => {
+    const v = await open()
+    expect(v.hybridLinks('a.md').sessions).toEqual([])
+    await v.write('a.md', 'a 1')
+    clock += 10 * MIN
+    await v.write('b.md', 'b 1')
+    const [session] = v.hybridLinks('a.md').sessions
+    expect(session.notes.map((n) => n.path)).toEqual(['b.md'])
+    expect(session.end - session.start).toBe(10 * MIN)
+    await v.rename('b.md', 'Folder/b2.md')
+    expect(v.hybridLinks('a.md').sessions[0].notes.map((n) => n.path)).toEqual(['Folder/b2.md'])
+    expect(v.hybridLinks('Folder/b2.md').sessions[0].notes.map((n) => n.path)).toEqual(['a.md'])
+    expect(v.hybridLinks('Journal/2026-10-05.md').previous?.path).toBe('Journal/2026-10-04.md')
+    expect(v.hybridLinks('a.md').similar).toBeNull()
+    expect(v.hybridLinks('nope.md')).toEqual({
+      eventDate: null,
+      previous: null,
+      next: null,
+      sameDay: [],
+      sessions: [],
+      similar: null
+    })
+  })
+})
+
 describe('time parameters', () => {
   it('defaults; changes are clamped, written to settings.json, and kept after reopening the vault', async () => {
     let v = await open()

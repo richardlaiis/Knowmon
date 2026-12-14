@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TreeNode } from '../../../shared/types'
-import { displayName, isPdfFile, movedInto, parentOf, type NewItem } from '../lib/tree'
-import { ChevronIcon, FolderIcon, FolderOpenIcon, NoteIcon, PdfIcon } from './icons'
+import {
+  ADD_FILE_ACCEPT,
+  displayName,
+  isImageFile,
+  isPdfFile,
+  movedInto,
+  parentOf,
+  type NewItem
+} from '../lib/tree'
+import { ChevronIcon, FolderIcon, FolderOpenIcon, ImageIcon, NoteIcon, PdfIcon } from './icons'
 import { wantsNewTab } from '../workspace/tabs'
 
 /** MIME type for drags inside the file tree, distinct from files dragged in from outside */
@@ -26,7 +34,7 @@ export interface FileTreeProps {
   onRemove: (node: TreeNode) => void
   /** Moves from into folder ('' is the vault root) */
   onMove: (from: string, folder: string) => void
-  /** "Add file…": copies PDFs and .md notes chosen in the system dialog into folder ('' is the vault root) */
+  /** "Add file…": copies Markdown notes, PDFs and images chosen in the system dialog into folder ('' is the vault root) */
   onAddFiles: (folder: string, files: File[]) => void
 }
 
@@ -184,7 +192,12 @@ export function FileTree(props: FileTreeProps): React.JSX.Element {
           }}
           title={node.path}
         >
-          <TreeIcon folder={isFolder} open={open} pdf={!isFolder && isPdfFile(node.path)} />
+          <TreeIcon
+            folder={isFolder}
+            open={open}
+            pdf={!isFolder && isPdfFile(node.path)}
+            image={!isFolder && isImageFile(node.path)}
+          />
           {props.renaming === node.path ? (
             <RenameInput
               initial={displayName(node)}
@@ -267,7 +280,7 @@ export function FileTree(props: FileTreeProps): React.JSX.Element {
         ref={fileInput}
         type="file"
         multiple
-        accept=".pdf,.md,application/pdf,text/markdown"
+        accept={ADD_FILE_ACCEPT}
         hidden
         onChange={(e) => {
           const files = [...(e.currentTarget.files ?? [])]
@@ -321,11 +334,13 @@ function RenameInput({
 function TreeIcon({
   folder,
   open,
-  pdf = false
+  pdf = false,
+  image = false
 }: {
   folder: boolean
   open: boolean
   pdf?: boolean
+  image?: boolean
 }): React.JSX.Element {
   return (
     <span className="tree-icon">
@@ -342,6 +357,8 @@ function TreeIcon({
         )
       ) : pdf ? (
         <PdfIcon size={16} />
+      ) : image ? (
+        <ImageIcon size={16} />
       ) : (
         <NoteIcon size={16} />
       )}

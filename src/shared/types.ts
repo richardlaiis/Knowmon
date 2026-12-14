@@ -78,6 +78,52 @@ export interface ActivityEvent {
   kind: 'create' | 'edit'
 }
 
+/** A note in the time context */
+export interface TimeContextNote {
+  path: string
+  title: string
+  eventDate: string | null
+}
+
+/** One work session in which the note was edited */
+export interface TimeContextSession {
+  /** First and last edit event of the whole session (ms epoch) */
+  start: number
+  end: number
+  /** Notes edited in the session, this one included */
+  noteCount: number
+  /** More than sessionMaxNotes notes: treated as a batch, produces no Session edges, notes not listed */
+  batch: boolean
+  /** Other notes edited in the session, by first edit (empty when batch) */
+  notes: TimeContextNote[]
+}
+
+/** The time part of a note's Hybrid links (sessions, same day, sequence neighbors) */
+export interface TimeContext {
+  eventDate: string | null
+  /** Sequence: the neighbors among dated notes in the same folder */
+  previous: TimeContextNote | null
+  next: TimeContextNote | null
+  /** Same day: event dates within sameDayWindowDays, nearest first, then by path */
+  sameDay: TimeContextNote[]
+  /** Sessions that edited this note, newest first */
+  sessions: TimeContextSession[]
+}
+
+/** A semantically similar note */
+export interface SimilarNote {
+  path: string
+  title: string
+  /** Cosine similarity 0–1 */
+  similarity: number
+}
+
+/** Everything the right panel's Hybrid links tab shows (added with the user's approval, 2026-12-14) */
+export interface HybridLinks extends TimeContext {
+  /** Up to 3 most similar notes at or above semanticThreshold; null = this note has no vector yet */
+  similar: SimilarNote[] | null
+}
+
 /** Time edge parameters, stored in <vault>/.knowmon/settings.json */
 export interface TimeSettings {
   /** A gap between edits longer than this many minutes starts a new session */
@@ -321,6 +367,8 @@ export interface KnowmonAPI {
     pick(): Promise<string | null> // folder picker dialog
     getCurrent(): Promise<string | null> // the last opened vault
     tree(): Promise<TreeNode>
+    /** Every image and PDF in the vault (vault-relative, sorted), for `![[name.png]]` embeds (added with the user's approval, 2026-12-14) */
+    assets(): Promise<string[]>
     onChange(cb: (c: VaultChange) => void): () => void
   }
   notes: {
@@ -329,15 +377,16 @@ export interface KnowmonAPI {
     create(path: string): Promise<void>
     createFolder(path: string): Promise<void>
     /**
-     * Saves an image pasted or dropped into a note, or an image or PDF chosen with "Insert file" (in attachments/ at the vault root),
-     * adding a number on a name clash and never overwriting. Returns the vault-relative path it was saved to.
+     * Saves an image pasted or dropped into a note, or an image or PDF chosen with "Insert file", in the note's folder
+     * (no attachments/ folder since 2026-12-14, approved), adding a number on a name clash and never overwriting.
+     * Returns the vault-relative path it was saved to.
      * (Added with the user's approval, 2026-10-20; PDFs accepted since 2026-12-04, also approved.)
      */
     saveAttachment(notePath: string, fileName: string, data: Uint8Array): Promise<string>
     /**
-     * Copies a PDF or a Markdown note into a vault folder ('' = the root), from "Add file…" in the file tree.
-     * A number is added on a name clash, never overwriting; a note is indexed as a new note. Returns the vault-relative path.
-     * (Added with the user's approval, 2026-12-04.)
+     * Copies a Markdown note, PDF or image into a vault folder ('' = the root), from "Add file" in the sidebar header
+     * or the file tree. A number is added on a name clash, never overwriting; a note is indexed as a new note.
+     * Returns the vault-relative path. (Added with the user's approval, 2026-12-04; images accepted since 2026-12-14, also approved.)
      */
     addFile(folder: string, fileName: string, data: Uint8Array): Promise<string>
     rename(from: string, to: string): Promise<void>
@@ -346,6 +395,8 @@ export interface KnowmonAPI {
   }
   links: {
     backlinks(path: string): Promise<Backlink[]>
+    /** The note's time links and similar notes for the Hybrid links tab; an unknown path gives an empty result */
+    hybrid(path: string): Promise<HybridLinks>
   }
   search: {
     query(q: string, limit?: number): Promise<SearchHit[]>

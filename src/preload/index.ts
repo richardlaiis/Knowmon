@@ -22,6 +22,7 @@ const api: KnowmonAPI = {
     pick: () => ipcRenderer.invoke(IPC.vaultPick),
     getCurrent: () => ipcRenderer.invoke(IPC.vaultGetCurrent),
     tree: () => ipcRenderer.invoke(IPC.vaultTree),
+    assets: () => ipcRenderer.invoke(IPC.vaultAssets),
     onChange: (cb) => subscribe<VaultChange>(IPC.vaultChanged, cb)
   },
   notes: {
@@ -38,7 +39,8 @@ const api: KnowmonAPI = {
     list: () => ipcRenderer.invoke(IPC.notesList)
   },
   links: {
-    backlinks: (path) => ipcRenderer.invoke(IPC.linksBacklinks, path)
+    backlinks: (path) => ipcRenderer.invoke(IPC.linksBacklinks, path),
+    hybrid: (path) => ipcRenderer.invoke(IPC.linksHybrid, path)
   },
   search: {
     query: (q, limit) => ipcRenderer.invoke(IPC.searchQuery, q, limit)

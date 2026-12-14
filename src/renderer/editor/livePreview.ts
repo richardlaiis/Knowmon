@@ -20,8 +20,8 @@ import {
 } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import type { SyntaxNode } from '@lezer/common'
-import { resolveEmbedSrc } from '../../shared/assets'
-import { ImageWidget, notePath } from './images'
+import { resolveWikiEmbed, type ResolvedWikiEmbed } from '../../shared/assets'
+import { embedResolver, ImageWidget, MissingEmbedWidget } from './images'
 import { PdfEmbedWidget } from './pdfEmbed'
 import { MathWidget, blockMath } from './math'
 import { mathMarkdown, mathSource } from './mathSyntax'
@@ -141,7 +141,6 @@ export function buildDecorations(
     return out
   }
 
-  const note = state.facet(notePath)
   const fmEnd = frontmatterEnd(doc)
   if (fmEnd > 0 && from < fmEnd) eachLine(0, fmEnd, 'cm-lp-frontmatter')
 
@@ -150,8 +149,11 @@ export function buildDecorations(
   const tableRanges = renderedTables(state)
   const inTable = (a: number): boolean => tableRanges.some((t) => t.from <= a && a <= t.to)
 
-  // [[wikilink]] and [[target|label]]: the Markdown parser doesn't know them (and treats the [x] inside as a link), so find them with a regex first
+  // [[wikilink]] and [[target|label]]: the Markdown parser doesn't know them (and treats the [x] inside as a link), so find them with a regex first.
+  // ![[x.png]] / ![[x.pdf]] (Obsidian embeds) become embeds instead; ![[Note]] stays a wikilink.
+  const resolveAsset = state.facet(embedResolver)
   const wikilinks: { from: number; to: number; target: string; textFrom: number }[] = []
+  const wikiEmbeds: { from: number; to: number; embed: ResolvedWikiEmbed }[] = []
   for (const m of doc.sliceString(from, to).matchAll(WIKILINK)) {
     const a = from + m.index!
     if (a < fmEnd || inTable(a)) continue
@@ -160,6 +162,13 @@ export function buildDecorations(
       if (NO_WIKILINK.has(n.name)) inCode = true
     }
     if (inCode) continue
+    if (a > 0 && doc.sliceString(a - 1, a) === '!') {
+      const embed = resolveWikiEmbed(m[1], resolveAsset)
+      if (embed) {
+        wikiEmbeds.push({ from: a - 1, to: a + m[0].length, embed })
+        continue
+      }
+    }
     const { target, textStart } = splitWikilink(m[1])
     wikilinks.push({ from: a, to: a + m[0].length, target, textFrom: a + 2 + textStart })
   }
@@ -229,24 +238,6 @@ export function buildDecorations(
             hide(marks[1].from, ref.to)
           }
           return
-        }
-        case 'Image': {
-          // ![alt](relative path): replaced whole by the image (or PDF preview) when the cursor isn't on it; when it is, the preview follows the raw syntax
-          // ![[x]] has no URL (handled as a wikilink); URLs and absolute paths aren't rendered
-          const url = children(node, 'URL')[0]
-          if (!url || inWikilink(ref.from, ref.to)) return
-          const embed = resolveEmbedSrc(note, doc.sliceString(url.from, url.to))
-          if (embed === null) return
-          const marks = children(node, 'LinkMark')
-          const alt = marks.length >= 2 ? doc.sliceString(marks[0].to, marks[1].from) : ''
-          const widget =
-            embed.kind === 'pdf' ? new PdfEmbedWidget(embed.rel) : new ImageWidget(embed.rel, alt)
-          if (touches(ref.from, ref.to)) {
-            decos.push(Decoration.widget({ widget, side: 1 }).range(ref.to))
-          } else {
-            decos.push(Decoration.replace({ widget }).range(ref.from, ref.to))
-          }
-          return false
         }
         case 'InlineMath': {
           // $x$: replaced whole by the formula when the cursor isn't on it; shows the raw syntax when it is
@@ -334,6 +325,23 @@ export function buildDecorations(
       return
     }
   })
+
+  // Like ![](…): replaced by the image / PDF preview, or shown after the raw syntax while the cursor is on it
+  for (const { from: a, to: b, embed } of wikiEmbeds) {
+    const widget =
+      'missing' in embed
+        ? new MissingEmbedWidget(embed.missing, embed.kind)
+        : embed.kind === 'pdf'
+          ? new PdfEmbedWidget(embed.rel, embed.page)
+          : new ImageWidget(embed.rel, embed.alt, {
+              width: embed.width,
+              height: embed.height,
+              percent: embed.percent,
+              align: embed.align
+            })
+    if (touches(a, b)) decos.push(Decoration.widget({ widget, side: 1 }).range(b))
+    else decos.push(Decoration.replace({ widget }).range(a, b))
+  }
 
   for (const w of wikilinks) {
     if (touches(w.from, w.to)) {
@@ -431,7 +439,7 @@ const livePreviewPlugin = ViewPlugin.fromClass(
         u.viewportChanged ||
         u.selectionSet ||
         syntaxTree(u.startState) !== syntaxTree(u.state) ||
-        u.startState.facet(notePath) !== u.state.facet(notePath)
+        u.startState.facet(embedResolver) !== u.state.facet(embedResolver)
       ) {
         this.decorations = visibleDecorations(u.view)
       }

@@ -5,6 +5,7 @@
 // - vec_notes (rowid = notes.id): the note's vector = the average of its normalized chunk vectors, used for semantic edges.
 // Both vector tables are created when the first embedding arrives (the dimension depends on the model) and dropped for recomputation when the model changes.
 import type { Chunk } from '../indexer/chunk'
+import type { SimilarNote } from '../../shared/types'
 import type { DB } from '.'
 
 export const MAX_KNN = 4096
@@ -264,6 +265,38 @@ export function nearestNotes(
     noteId: number
     distance: number
   }[]
+}
+
+/** A note's vector (the average of its chunk vectors); null without vector tables or before the note is fully embedded */
+export function getNoteVector(db: DB, noteId: number): Float32Array | null {
+  if (!vectorModel(db)) return null
+  const row = db.prepare('SELECT embedding FROM vec_notes WHERE rowid = ?').get(noteId) as
+    { embedding: Buffer } | undefined
+  return row ? fromBlob(row.embedding) : null
+}
+
+/**
+ * The k notes most similar to a note (cosine similarity at or above threshold, most similar first), from one vec0 KNN query.
+ * null = the note has no vector yet, so nothing can be said (as opposed to [] = nothing similar enough).
+ */
+export function similarNotes(
+  db: DB,
+  noteId: number,
+  k: number,
+  threshold: number
+): SimilarNote[] | null {
+  const vector = getNoteVector(db, noteId)
+  if (!vector) return null
+  const title = db.prepare('SELECT path, title FROM notes WHERE id = ?')
+  const out: SimilarNote[] = []
+  for (const hit of nearestNotes(db, vector, k + 1)) {
+    if (hit.noteId === noteId) continue
+    const similarity = 1 - hit.distance
+    if (similarity < threshold || out.length === k) break
+    const n = title.get(hit.noteId) as { path: string; title: string } | undefined
+    if (n) out.push({ path: n.path, title: n.title, similarity })
+  }
+  return out
 }
 
 function toBlob(v: ArrayLike<number>): Buffer {

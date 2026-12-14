@@ -1,22 +1,22 @@
-// Tab state (pure functions). A tab is a note, a PDF, the global graph or the timeline; each file opens in at most one tab, and there is at most one graph tab and one timeline tab.
-import { isPdfFile, isWithin, remapPath } from '../lib/tree'
+// Tab state (pure functions). A tab is a note, a PDF, an image, the global graph or the timeline; each file opens in at most one tab, and there is at most one graph tab and one timeline tab.
+import { isImageFile, isPdfFile, isWithin, remapPath } from '../lib/tree'
 
 /** Tabs that exist at most once in the whole app (not notes) */
 export type ViewKind = 'graph' | 'timeline'
 
-/** Tabs showing a file in the vault: a note (editor) or a PDF (viewer); the kind follows the extension */
-export type FileKind = 'note' | 'pdf'
+/** Tabs showing a file in the vault: a note (editor), a PDF or an image (viewers); the kind follows the extension */
+export type FileKind = 'note' | 'pdf' | 'image'
 
 export type FileTab = { id: string; kind: FileKind; path: string }
 
 export type Tab = FileTab | { id: string; kind: ViewKind }
 
 export function fileKind(path: string): FileKind {
-  return isPdfFile(path) ? 'pdf' : 'note'
+  return isPdfFile(path) ? 'pdf' : isImageFile(path) ? 'image' : 'note'
 }
 
 export function isFileTab(tab: Tab): tab is FileTab {
-  return tab.kind === 'note' || tab.kind === 'pdf'
+  return tab.kind === 'note' || tab.kind === 'pdf' || tab.kind === 'image'
 }
 
 export interface TabsState {
@@ -187,7 +187,7 @@ export function restoreTabs(
       tab = { id: makeId(), kind: t.kind }
     } else if (
       t &&
-      (t.kind === 'note' || t.kind === 'pdf') &&
+      (t.kind === 'note' || t.kind === 'pdf' || t.kind === 'image') &&
       typeof t.path === 'string' &&
       exists(t.path)
     ) {

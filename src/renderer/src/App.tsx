@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DEFAULT_SEMANTIC_SETTINGS } from '../../shared/llm'
-import { isPdfTarget, resolveFileLink } from '../../shared/links'
+import { imageMime } from '../../shared/assets'
+import { createLinkResolver, isPdfTarget, resolveFileLink } from '../../shared/links'
 import { DEFAULT_TIME_SETTINGS } from '../../shared/time'
 import type {
   AgentDecision,
@@ -58,6 +59,7 @@ import { GlobalGraph, LocalGraph, type Point } from '../graph'
 import { PrintRoot, usePdfExport, type ExportRequest } from '../print'
 import { TimelineView } from '../timeline'
 import { BacklinksPanel } from './components/BacklinksPanel'
+import { HybridLinksPanel } from './components/HybridLinksPanel'
 import { FileTree } from './components/FileTree'
 import { QuickSwitcher } from './components/QuickSwitcher'
 import { SearchPanel } from './components/SearchPanel'
@@ -66,6 +68,7 @@ import { Splitter } from './components/Splitter'
 import { TimeSettingsDialog } from './components/TimeSettingsDialog'
 import {
   BacklinksIcon,
+  HybridIcon,
   FilesIcon,
   FolderOpenIcon,
   GoToIcon,
@@ -73,6 +76,7 @@ import {
   LocalGraphIcon,
   Logo,
   MoonIcon,
+  AddFileIcon,
   NewFolderIcon,
   NewNoteIcon,
   SearchIcon,
@@ -82,11 +86,13 @@ import {
 } from './components/icons'
 import { EMPTY_STATE_HINTS, isMacPlatform, splitKeys } from './lib/shortcutHints'
 import {
+  ADD_FILE_ACCEPT,
+  addFileFolder,
   errorMessage,
-  isWithin,
-  movedInto,
   filePaths,
   isPdfFile,
+  isWithin,
+  movedInto,
   newItemPath,
   renamedPath,
   type NewItem
@@ -101,6 +107,7 @@ import {
   type LayoutPrefs
 } from './workspace/layout'
 import { NotePane } from './workspace/NotePane'
+import { ImagePane } from './workspace/ImagePane'
 import { PdfPane } from './workspace/PdfPane'
 import { TabBar } from './workspace/TabBar'
 import * as T from './workspace/tabs'
@@ -128,12 +135,14 @@ function saveFlag(key: string, on: boolean): void {
   }
 }
 
-type SideTab = 'backlinks' | 'local' | 'ai'
+type SideTab = 'backlinks' | 'local' | 'hybrid' | 'ai'
 
 function loadSideTab(): SideTab {
   try {
     const v = localStorage.getItem(SIDE_TAB_KEY)
-    return v === 'local' || v === 'ai' ? v : 'backlinks'
+    // 'time' was the Hybrid links tab's first name (before it listed similar notes)
+    if (v === 'time') return 'hybrid'
+    return v === 'local' || v === 'hybrid' || v === 'ai' ? v : 'backlinks'
   } catch {
     return 'backlinks'
   }
@@ -226,6 +235,17 @@ function App(): React.JSX.Element {
     pdfPaths.current = tree ? filePaths(tree).filter(isPdfFile) : []
   }, [tree])
   const getPdfs = useCallback(() => pdfPaths.current, [])
+  // The vault's images and PDFs for ![[name.png]] embeds (vault.assets), reloaded with the tree
+  const [assets, setAssets] = useState<string[]>([])
+  // A saved attachment joins the list at once, so its ![[name]] renders without waiting for the tree refresh
+  const saveAttachment = useCallback(
+    async (notePath: string, fileName: string, data: Uint8Array): Promise<string> => {
+      const rel = await window.api.notes.saveAttachment(notePath, fileName, data)
+      setAssets((prev) => (prev.includes(rel) ? prev : [...prev, rel].sort()))
+      return rel
+    },
+    []
+  )
 
   const tabsRef = useRef(tabs)
   useEffect(() => {
@@ -382,7 +402,9 @@ function App(): React.JSX.Element {
 
   const refreshTree = useCallback(async () => {
     try {
-      setTree(await window.api.vault.tree())
+      const [t, a] = await Promise.all([window.api.vault.tree(), window.api.vault.assets()])
+      setTree(t)
+      setAssets((prev) => (sameList(prev, a) ? prev : a))
       setIndexVersion((v) => v + 1)
     } catch (e) {
       showError(e)
@@ -395,7 +417,11 @@ function App(): React.JSX.Element {
       .getCurrent()
       .then(async (root) => {
         setVault(root)
-        if (root) setTree(await window.api.vault.tree())
+        if (root) {
+          const [t, a] = await Promise.all([window.api.vault.tree(), window.api.vault.assets()])
+          setTree(t)
+          setAssets(a)
+        }
       })
       .catch(showError)
       .finally(() => setReady(true))
@@ -655,6 +681,12 @@ function App(): React.JSX.Element {
       if (path) return await openNote(path, newTab)
       // [[x.pdf]] to a missing PDF: don't create a note called "x.pdf.md"
       if (isPdfTarget(target)) throw new Error(`PDF not found: ${target}`)
+      // [[x.png]] / ![[x.png]]: opens the image in a tab; never creates a note
+      if (imageMime(target)) {
+        const image = createLinkResolver(assets)(target)
+        if (!image) throw new Error(`Image not found: ${target}`)
+        return await openNote(image, newTab)
+      }
       await runLocal(async () => {
         const created = `${target}.md`
         await window.api.notes.create(created)
@@ -700,9 +732,13 @@ function App(): React.JSX.Element {
       setTabs((s) => T.renamePaths(s, from, to))
     })
 
-  /** "Add file…" in the file tree: copies each file into folder; opens the file when exactly one was added */
+  /**
+   * "Add file" (sidebar header, or the file tree's context menu): copies each file into folder. A single note or PDF
+   * opens in a new tab; a single image has no tab, so a message says how to embed it.
+   */
   const addFiles = (folder: string, files: File[]): Promise<void> => {
     const added: string[] = []
+    setInfo(null)
     return runLocal(async () => {
       for (const f of files) {
         try {
@@ -713,9 +749,16 @@ function App(): React.JSX.Element {
         }
       }
     }).then(() => {
+      const images = added.filter((p) => imageMime(p))
+      // Images join the asset list at once, so ![[name]] finds them before the tree refresh
+      if (images.length) setAssets((prev) => [...new Set([...prev, ...images])].sort())
+      // A single note, PDF or image opens in a new tab
       if (added.length === 1) void openNote(added[0], true)
     })
   }
+  const addFileInput = useRef<HTMLInputElement>(null)
+  // The folder of the note or PDF in the current tab; the root for the graph, timeline or no tab
+  const addTarget = addFileFolder(current && T.isFileTab(current) ? current.path : null)
 
   const removeNode = (node: TreeNode): Promise<void> => {
     const what =
@@ -846,6 +889,27 @@ function App(): React.JSX.Element {
               >
                 <NewFolderIcon />
               </button>
+              <button
+                className="icon"
+                onClick={() => addFileInput.current?.click()}
+                title={`Add file to ${addTarget || 'the vault root'} (Markdown, PDF or image)`}
+                aria-label="Add file"
+              >
+                <AddFileIcon />
+              </button>
+              <input
+                ref={addFileInput}
+                type="file"
+                multiple
+                accept={ADD_FILE_ACCEPT}
+                hidden
+                onChange={(e) => {
+                  const files = [...(e.currentTarget.files ?? [])]
+                  // Reset so choosing the same file again fires change again
+                  e.currentTarget.value = ''
+                  if (files.length) void addFiles(addTarget, files)
+                }}
+              />
               <ThemeToggle theme={theme} onToggle={toggleTheme} />
             </header>
             <nav className="sidebar-tabs">
@@ -1011,6 +1075,8 @@ function App(): React.JSX.Element {
               isLocalOp={isLocalOp}
               getNotes={fetchNotes}
               getPdfs={getPdfs}
+              assets={assets}
+              saveAttachment={saveAttachment}
               onTogglePreview={togglePreview}
               onOpenLink={(target, newTab) => void openLink(target, newTab)}
               onOpenFile={(p, newTab) => void openNote(p, newTab)}
@@ -1018,12 +1084,14 @@ function App(): React.JSX.Element {
               onSummarize={() => void summarize()}
               onSelectionChange={(p, text) => selections.current.set(p, text)}
               reveal={jump && jump.path === t.path ? jump : null}
-              onExportPdf={(doc) => exportPdf({ kind: 'note', path: t.path, doc })}
+              onExportPdf={(doc) => exportPdf({ kind: 'note', path: t.path, doc, assets })}
               exporting={pdf.busy}
               exportKey={exportKey}
             />
           ) : t.kind === 'pdf' ? (
             <PdfPane key={t.id} path={t.path} active={t.id === tabs.activeId} />
+          ) : t.kind === 'image' ? (
+            <ImagePane key={t.id} path={t.path} active={t.id === tabs.activeId} />
           ) : null
         )}
         {tabs.tabs.length === 0 && (
@@ -1075,6 +1143,15 @@ function App(): React.JSX.Element {
               >
                 <LocalGraphIcon size={16} />
                 <span className="label">Local graph</span>
+              </button>
+              <button
+                className={sideTab === 'hybrid' ? 'active' : ''}
+                onClick={() => chooseSideTab('hybrid')}
+                title="Hybrid links: previous and next, same day, similar notes, written together"
+                aria-label="Hybrid links"
+              >
+                <HybridIcon size={16} />
+                <span className="label">Hybrid links</span>
               </button>
               <button
                 className={sideTab === 'ai' ? 'active' : ''}
@@ -1131,6 +1208,12 @@ function App(): React.JSX.Element {
               <p className="panel-note">No note is open in this tab.</p>
             ) : sideTab === 'backlinks' ? (
               <BacklinksPanel
+                path={currentNote}
+                version={indexVersion}
+                onOpen={(p, newTab) => void openNote(p, newTab)}
+              />
+            ) : sideTab === 'hybrid' ? (
+              <HybridLinksPanel
                 path={currentNote}
                 version={indexVersion}
                 onOpen={(p, newTab) => void openNote(p, newTab)}
@@ -1219,3 +1302,8 @@ function ThemeToggle({
 }
 
 export default App
+
+/** Same paths in the same order (keeps the editor from re-resolving embeds when nothing changed) */
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i])
+}

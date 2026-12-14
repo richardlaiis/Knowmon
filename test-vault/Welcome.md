@@ -24,7 +24,7 @@ This is the sample vault. It's a small but realistic knowledge base: about seven
 - [x] Open the sample vault
 - [ ] [[Thinking in Systems]]
 
-![](Thinking in Systems.pdf)
+![[Thinking in Systems.pdf]]
 [[Thinking in Systems.pdf]]
-![](attachments/L5-2-1.pdf)
+![[L5-2-1.pdf]]
 

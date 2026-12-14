@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { assetUrl } from '../../shared/assets'
 import type { AskSource } from '../../shared/types'
 import { renderMath } from '../editor/mathRender'
-import { parseMarkdown, type MdBlock, type MdInline } from './parseMarkdown'
+import { parseMarkdown, type MdBlock, type MdInline, type ParseOptions } from './parseMarkdown'
 
 export interface MarkdownProps {
   text: string
@@ -11,7 +11,7 @@ export interface MarkdownProps {
   /** Without it (PDF export), wikilinks are plain styled text */
   onOpenLink?: (target: string, newTab: boolean) => void
   /** A whole note (PDF export): see ParseOptions.note */
-  note?: { path: string }
+  note?: ParseOptions['note']
   /** Added to heading levels (default 2: a reply's # becomes h3) */
   headingOffset?: number
   /** Renders a code block's content (default: the plain text) */
@@ -55,13 +55,14 @@ export function Markdown({
 }: MarkdownProps): React.JSX.Element {
   const withCitations = !!citations
   const notePath = note?.path
+  const resolveAsset = note?.resolveAsset
   const tree = useMemo(
     () =>
       parseMarkdown(text, {
         citations: withCitations,
-        ...(notePath !== undefined ? { note: { path: notePath } } : {})
+        ...(notePath !== undefined ? { note: { path: notePath, resolveAsset } } : {})
       }),
-    [text, withCitations, notePath]
+    [text, withCitations, notePath, resolveAsset]
   )
 
   const inline = (nodes: MdInline[]): React.ReactNode[] =>
@@ -99,8 +100,31 @@ export function Markdown({
             </button>
           )
         }
-        case 'image':
-          return <img key={i} src={assetUrl(n.rel)} alt={n.alt} title={n.alt || undefined} />
+        case 'image': {
+          const img = (
+            <img
+              key={i}
+              src={assetUrl(n.rel)}
+              alt={n.alt}
+              title={n.alt || undefined}
+              style={
+                n.percent
+                  ? { width: `${n.percent}%` }
+                  : n.width || n.height
+                    ? { width: n.width, height: n.height }
+                    : undefined
+              }
+            />
+          )
+          // Aligned or percentage-wide: its own row, like in the editor
+          return n.align || n.percent ? (
+            <span key={i} className="md-image-block" style={{ textAlign: n.align ?? 'left' }}>
+              {img}
+            </span>
+          ) : (
+            img
+          )
+        }
         case 'pdf':
           return (
             <span key={i} className="md-pdf" title={n.rel}>

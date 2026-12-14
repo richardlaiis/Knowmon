@@ -70,6 +70,17 @@ Oct 4 and Oct 6 aren't linked directly. If you organize topics by folder (`Proje
 | Shape    | Every note in a session linked to every other | A chain of previous → next |
 | Requires | Actually editing in the app                   | Dated notes                |
 
+## Hybrid links panel
+
+The **Hybrid links** tab in the right panel shows the links Knowmon makes for the note you're on (time and meaning), so you don't have to open the graph to find them. It follows the current note, like Backlinks.
+
+- **Event date**: the note's date and its **previous / next** dated note in the same folder (the Sequence chain). For journal entries, this is yesterday's and tomorrow's entry.
+- **Same day**: other notes with the same event date (or within the Same-day window, with how many days apart).
+- **Similar**: up to 3 notes closest in meaning, with how similar they are ("78% similar"). Only notes at or above the Semantic threshold (0.65 by default, the same as the graph's Semantic lines) are listed. This needs the local AI to have embedded your notes; until then the section says so. See [AI setup](ai-setup.md).
+- **Written together**: every work session in which you edited this note, newest first, with its time ("Today 14:20–15:40") and the other notes you edited in it. A session with only this note says so; a session that edited more than 20 notes is shown as a batch edit without listing them, just as it makes no Session lines in the graph. The ten latest are shown, then **Show all**.
+
+Click a note to open it; `Ctrl`+click (or middle-click) opens it in a new tab. A note without an event date shows a hint instead of the first two sections. The panel uses the same rules and settings as the graph's time and Semantic links, so the two always agree.
+
 ## Timeline
 
 Press `Ctrl+Shift+T` or click the timeline icon at the top of the left sidebar to open the timeline tab. It has two modes, switched in its toolbar.

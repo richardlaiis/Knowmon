@@ -697,6 +697,7 @@ kbd {
   gap: 4px;
   padding: 6px 10px;
   border-bottom: 1px solid var(--border);
+  overflow: hidden;
 }
 
 .side-tabs button,
@@ -713,6 +714,13 @@ kbd {
   gap: 6px;
   white-space: nowrap;
   padding: 4px 9px;
+}
+
+/* Four tabs don't fit with labels at the default width: keep only the active tab's label */
+@container (max-width: 420px) {
+  .side-tabs button:not(.active) .label {
+    display: none;
+  }
 }
 
 @container (max-width: 290px) {
@@ -737,6 +745,114 @@ kbd {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* ---- Hybrid links tab in the right panel (HybridLinksPanel) ---- */
+
+.hybrid-links {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hybrid-links-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+}
+
+.hybrid-links .result-list {
+  flex: none;
+  overflow: visible;
+  padding-bottom: 4px;
+}
+
+.time-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 14px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.time-section .count {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: var(--selected);
+  color: var(--fg);
+}
+
+.time-date {
+  margin: 2px 14px 6px;
+  font-size: 14px;
+}
+
+.time-sequence {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 0 6px;
+}
+
+.time-sequence .result {
+  min-width: 0;
+}
+
+.time-sequence .time-next {
+  text-align: right;
+  align-items: flex-end;
+}
+
+.time-session {
+  padding: 4px 0 6px;
+}
+
+.time-session + .time-session {
+  border-top: 1px solid var(--border);
+}
+
+.time-session-range {
+  padding: 2px 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-session-note {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.time-session-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.time-session-notes .result {
+  padding: 3px 8px 3px 16px;
+}
+
+.time-show-all {
+  margin: 4px 14px;
+  border: none;
+  padding: 3px 8px;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.time-show-all:hover {
+  background: var(--hover);
 }
 
 .editor-pane {
@@ -1195,15 +1311,17 @@ body.resizing canvas {
   color: var(--muted);
 }
 
-/* PDFs in [[ and ![]( suggestions (type 'pdf', editor/wikilinks.ts, embedComplete.ts): a small "PDF" badge */
-.cm-tooltip-autocomplete .cm-completionIcon-pdf {
+/* PDFs in [[ and ![]( suggestions (type 'pdf', editor/wikilinks.ts, embedComplete.ts): a small "PDF" badge; images after ![[ get "IMG" */
+.cm-tooltip-autocomplete .cm-completionIcon-pdf,
+.cm-tooltip-autocomplete .cm-completionIcon-image {
   width: auto;
   padding: 0;
   margin-right: 6px;
   opacity: 1;
 }
 
-.cm-tooltip-autocomplete .cm-completionIcon-pdf::after {
+.cm-tooltip-autocomplete .cm-completionIcon-pdf::after,
+.cm-tooltip-autocomplete .cm-completionIcon-image::after {
   content: 'PDF';
   padding: 0 4px;
   border: 1px solid var(--border);
@@ -1211,6 +1329,10 @@ body.resizing canvas {
   font-size: 0.7em;
   font-weight: 600;
   color: var(--muted);
+}
+
+.cm-tooltip-autocomplete .cm-completionIcon-image::after {
+  content: 'IMG';
 }
 
 /* ---- Live Markdown rendering (src/renderer/editor/livePreview.ts) ---- */
@@ -1341,6 +1463,66 @@ body.resizing canvas {
   border-radius: 4px;
 }
 
+/* ![[x.png|center|50%]]: an aligned or percentage-wide image gets its own row (editor/images.ts) */
+.cm-editor .cm-lp-image-block,
+.md-image-block {
+  display: block;
+}
+
+.cm-editor .cm-lp-image-frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+/* Layout toolbar, shown while hovering the image. It stays inside the image (wrapping on small ones) and takes no
+   space while hidden, so it never makes the editor scroll sideways */
+.cm-editor .cm-lp-image-tools {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 2px 8px var(--shadow);
+  font-family: var(--font-ui);
+  line-height: 1;
+}
+
+.cm-editor .cm-lp-image-frame:hover .cm-lp-image-tools {
+  display: flex;
+}
+
+.cm-editor .cm-lp-image-tools button {
+  border: none;
+  border-radius: 4px;
+  padding: 3px 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cm-editor .cm-lp-image-tools button:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.cm-editor .cm-lp-image-tools button.active {
+  background: var(--selected);
+  color: var(--fg);
+}
+
 .cm-editor .cm-lp-image-missing {
   color: var(--danger);
   font-size: 0.88em;
@@ -1436,6 +1618,49 @@ body.resizing canvas {
   min-width: 3.5em;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* Image tabs (workspace/ImagePane.tsx) */
+.image-pane {
+  min-width: 0;
+}
+
+.image-size {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0 20px 20px 28px;
+  border-radius: 6px;
+  background: var(--code-bg);
+}
+
+.image-view.fit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.image-view.fit img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.image-view.actual {
+  display: grid;
+  place-items: safe center;
+  padding: 16px;
+}
+
+.image-view img {
+  display: block;
+  border-radius: 4px;
 }
 
 .pdf-message {

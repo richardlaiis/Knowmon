@@ -61,6 +61,18 @@ Within a folder (including the vault root), notes with an event date are sorted 
 
 Example: `日記/` has three notes for 10/4, 10/5 and 10/6. The Sequence is always `10/4 ── 10/5 ── 10/6`; 10/4 and 10/6 are not linked directly. If one afternoon you edit "the 10/5 journal", "Atomic Habits" and "Knowmon dev log" one after another, those three are all linked by Session, regardless of their dates or folders.
 
+## Hybrid links panel
+
+The right panel's **Hybrid links** tab shows one note's automatic links where you write, instead of only in the graph (added 2026-12-14; plans in `plans/time-context-panel.md` and `plans/hybrid-links-panel.md`). Its time sections:
+
+- **Event date + Sequence**: the previous / next note on the note's Sequence chain.
+- **Same day**: the note's Same day neighbors, nearest first.
+- **Written together**: the Session rule applied to this note: every session containing one of its `edit` events, with the session's time range (first to last edit of the whole session, all notes) and the other notes edited in it. Batch sessions are listed but marked, without notes; sessions with only this note are listed too, so the panel doubles as the note's writing history.
+
+They are computed by `noteTimeContext` next to `deriveTimeLinks`, from the same notes, edit events and settings, so the panel never disagrees with the graph. It reads `notes` and `note_events` directly rather than the `links` table, so it doesn't wait for the dirty time edges to be rebuilt.
+
+The tab also has a **Similar** section between Same day and Written together: the 3 notes nearest in meaning (note vectors) at or above the Semantic threshold. It isn't a time link; see "Hybrid links panel" in `architecture.md`.
+
 ## Graph filters
 
 The graph has two independent filters:

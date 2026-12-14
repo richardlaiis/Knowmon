@@ -3,6 +3,7 @@ import type { NoteSummary } from '../../shared/types'
 import {
   linkOptions,
   openWikilinkQuery,
+  imageEmbedOptions,
   pdfLinkOptions,
   rankPdfs,
   wikilinkAt,
@@ -118,5 +119,25 @@ describe('linkOptions', () => {
       'pdf',
       'pdf'
     ])
+  })
+})
+
+describe('imageEmbedOptions', () => {
+  it('offers images only, marked Image, inserting the shortest unique target with its extension', () => {
+    const assets = [
+      'attachments/circuit.png',
+      'Lab 3/circuit.png',
+      'Lab 3/scope.jpg',
+      'Slides/circuit.pdf'
+    ]
+    expect(imageEmbedOptions(assets, 'scope')).toEqual([
+      { label: 'scope.jpg', detail: 'Image · Lab 3', text: 'scope.jpg', type: 'image' }
+    ])
+    // circuit.png alone resolves to the shorter Lab 3/ path
+    expect(
+      imageEmbedOptions(assets, 'circuit')
+        .map((o) => o.text)
+        .sort()
+    ).toEqual(['attachments/circuit.png', 'circuit.png'].sort())
   })
 })

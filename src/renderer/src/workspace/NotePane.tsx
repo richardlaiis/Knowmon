@@ -13,6 +13,10 @@ export interface NotePaneProps {
   getNotes: () => Promise<NoteSummary[]>
   /** The vault's PDFs, for [[ and ![]( autocompletion */
   getPdfs: () => readonly string[]
+  /** The vault's images and PDFs, for ![[…]] embeds */
+  assets: readonly string[]
+  /** Saves a pasted, dropped or inserted file (notes.saveAttachment) and returns its vault path */
+  saveAttachment: (notePath: string, fileName: string, data: Uint8Array) => Promise<string>
   onTogglePreview: () => void
   onOpenLink: (target: string, newTab: boolean) => void
   /** Opens a vault file (a PDF from its inline preview) */
@@ -192,10 +196,11 @@ export function NotePane(props: NotePaneProps): React.JSX.Element {
           livePreview={preview}
           getNotes={props.getNotes}
           getPdfs={props.getPdfs}
+          assets={props.assets}
           onOpenLink={props.onOpenLink}
           onSelectionChange={(text) => props.onSelectionChange(pathRef.current, text)}
           reveal={props.reveal}
-          saveAttachment={window.api.notes.saveAttachment}
+          saveAttachment={props.saveAttachment}
           onOpenFile={props.onOpenFile}
           handle={editor}
           onError={onError}

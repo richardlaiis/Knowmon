@@ -56,4 +56,4 @@ def pace(seconds: float, km: float) -> str:
 
 ## Image
 
-![Knowmon logo](../attachments/knowmon-logo.png)
+![[knowmon-logo.png|Knowmon logo]]

@@ -1,9 +1,19 @@
 // Path helpers for the file tree (pure functions; paths are always posix paths relative to the vault)
+import { imageMime } from '../../../shared/assets'
 import type { TreeNode } from '../../../shared/types'
 
 export function parentOf(path: string): string {
   const i = path.lastIndexOf('/')
   return i < 0 ? '' : path.slice(0, i)
+}
+
+/** Files the "Add file" dialogs offer: Markdown notes, PDFs and the image types the vault can show */
+export const ADD_FILE_ACCEPT =
+  '.md,text/markdown,.pdf,application/pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.bmp,.avif,image/*'
+
+/** Where the sidebar's "Add file" button puts files: the folder of the note or PDF in the current tab, or the root */
+export function addFileFolder(currentFile: string | null): string {
+  return currentFile ? parentOf(currentFile) : ''
 }
 
 export function joinPath(folder: string, name: string): string {
@@ -37,6 +47,11 @@ export function isPdfFile(path: string): boolean {
   return path.toLowerCase().endsWith('.pdf')
 }
 
+/** An image the vault can show (listed in the file tree, opened in an image tab) */
+export function isImageFile(path: string): boolean {
+  return imageMime(path) !== null
+}
+
 /** Checks a name entered by the user; files get their extension (.md, or .pdf for PDFs) appended automatically */
 function entryName(kind: TreeNode['kind'], input: string, ext = '.md'): string {
   const name = input.trim()
@@ -46,8 +61,16 @@ function entryName(kind: TreeNode['kind'], input: string, ext = '.md'): string {
   return kind === 'file' && !name.toLowerCase().endsWith(ext) ? `${name}${ext}` : name
 }
 
-/** The full path after the user enters a new name; notes get .md appended automatically, PDFs .pdf */
+/**
+ * The full path after the user enters a new name; notes get .md appended automatically, PDFs .pdf, and images their own
+ * extension unless another image extension was typed (scope → scope.png, scope.jpg stays)
+ */
 export function renamedPath(node: Pick<TreeNode, 'path' | 'kind'>, newName: string): string {
+  if (node.kind === 'file' && isImageFile(node.path)) {
+    const ext = node.path.slice(node.path.lastIndexOf('.'))
+    const name = isImageFile(newName.trim()) ? newName : `${newName.trim()}${ext}`
+    return joinPath(parentOf(node.path), entryName('folder', name))
+  }
   const ext = node.kind === 'file' && isPdfFile(node.path) ? '.pdf' : '.md'
   return joinPath(parentOf(node.path), entryName(node.kind, newName, ext))
 }

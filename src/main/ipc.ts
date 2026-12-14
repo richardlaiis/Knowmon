@@ -110,6 +110,7 @@ export function registerIpc(ctx: IpcContext): void {
   })
   ipcMain.handle(IPC.vaultGetCurrent, () => current?.root ?? null)
   ipcMain.handle(IPC.vaultTree, (): Promise<TreeNode> => requireVault().tree())
+  ipcMain.handle(IPC.vaultAssets, (): Promise<string[]> => requireVault().assets())
 
   ipcMain.handle(IPC.notesRead, (_e, path: string) => requireVault().read(path))
   ipcMain.handle(IPC.notesWrite, (_e, path: string, content: string) =>
@@ -130,6 +131,7 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle(IPC.notesList, () => requireVault().list())
 
   ipcMain.handle(IPC.linksBacklinks, (_e, path: string) => requireVault().backlinks(path))
+  ipcMain.handle(IPC.linksHybrid, (_e, path: string) => requireVault().hybridLinks(path))
   ipcMain.handle(IPC.graphGet, () => requireVault().graph())
   ipcMain.handle(IPC.timelineActivity, (_e, from: number, to: number) =>
     requireVault().activity(Number(from) || 0, Number(to) || 0)

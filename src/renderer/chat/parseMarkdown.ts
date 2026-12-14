@@ -3,7 +3,7 @@
 import { markdownLanguage } from '@codemirror/lang-markdown'
 import type { MarkdownConfig, MarkdownParser } from '@lezer/markdown'
 import type { SyntaxNode } from '@lezer/common'
-import { resolveEmbedSrc } from '../../shared/assets'
+import { resolveWikiEmbed, type EmbedAlign } from '../../shared/assets'
 import { wikilinkTarget } from '../../shared/links'
 import { isOpenableUrl } from '../editor/livePreview'
 import { mathMarkdown, mathSource } from '../editor/mathSyntax'
@@ -20,9 +20,19 @@ export type MdInline =
   | { t: 'cite'; n: number }
   /** $…$, \(…\); display for $$…$$ or \[…\] */
   | { t: 'math'; tex: string; display: boolean }
-  /** ![alt](path) in note mode; rel is the vault-relative path (resolveImageSrc) */
-  | { t: 'image'; rel: string; alt: string }
-  /** ![](x.pdf) in note mode: shown as the file name (an exported note doesn't include the PDF's pages) */
+  /** ![[x.png]] in note mode; rel is the vault-relative path (resolveWikiEmbed) */
+  | {
+      t: 'image'
+      rel: string
+      alt: string
+      width?: number
+      height?: number
+      /** Share of the page width (1–100) */
+      percent?: number
+      /** Own row, aligned */
+      align?: EmbedAlign
+    }
+  /** ![[x.pdf]] in note mode: shown as the file name (an exported note doesn't include the PDF's pages) */
   | { t: 'pdf'; rel: string }
 
 export type MdBlock =
@@ -110,9 +120,10 @@ export interface ParseOptions {
   citations?: boolean
   /**
    * A whole note (PDF export): skips the frontmatter, accepts only $ / $$ math, and adds tables, images,
-   * task items and code languages. path is the note's vault path, used to resolve image paths.
+   * task items and code languages. path is the note's vault path, used to resolve image paths;
+   * resolveAsset finds `![[name.png]]` embeds by name (createLinkResolver over the vault's images and PDFs).
    */
-  note?: { path: string }
+  note?: { path: string; resolveAsset?: (target: string) => string | null }
 }
 
 export function parseMarkdown(text: string, opts: ParseOptions = {}): MdBlock[] {
@@ -189,15 +200,29 @@ export function parseMarkdown(text: string, opts: ParseOptions = {}): MdBlock[] 
           break
         }
         case 'Image': {
-          // Note mode only (chat keeps the source); ![[x]] has no URL and stays text
+          // Note mode only (chat keeps the source): ![[x.png]] / ![[x.pdf]] (no URL) are found by name; other ![[x]] stay text
           const url = c.getChild('URL')
-          const embed = note && url ? resolveEmbedSrc(note.path, slice(url.from, url.to)) : null
-          const marks = children(c).filter((m) => m.name === 'LinkMark')
-          const alt = marks.length >= 2 ? slice(marks[0].to, marks[1].from) : ''
-          if (embed?.kind === 'pdf') out.push({ t: 'pdf', rel: embed.rel })
-          else if (embed) out.push({ t: 'image', rel: embed.rel, alt })
-          else if (note && url) push(alt)
-          else push(slice(c.from, c.to))
+          const wiki = note && !url ? /^!\[\[([^[\]\n]+)\]\]$/.exec(slice(c.from, c.to)) : null
+          const wikiEmbed =
+            wiki && note?.resolveAsset ? resolveWikiEmbed(wiki[1], note.resolveAsset) : null
+          if (wikiEmbed && !('missing' in wikiEmbed)) {
+            if (wikiEmbed.kind === 'pdf') out.push({ t: 'pdf', rel: wikiEmbed.rel })
+            else {
+              const { rel, alt, width, height, percent, align } = wikiEmbed
+              out.push({
+                t: 'image',
+                rel,
+                alt,
+                ...(width ? { width } : {}),
+                ...(height ? { height } : {}),
+                ...(percent ? { percent } : {}),
+                ...(align ? { align } : {})
+              })
+            }
+            break
+          }
+          // ![alt](path) isn't an embed (only ![[…]] is, user decision 2026-12-14): kept as source, like in chat
+          push(slice(c.from, c.to))
           break
         }
         case 'Escape':

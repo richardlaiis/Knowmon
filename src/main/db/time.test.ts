@@ -3,7 +3,7 @@ import { DEFAULT_TIME_SETTINGS, localDay } from '../../shared/time'
 import { insertEvent, listLinks, openDb, setWikilinks, upsertNote, type DB } from '.'
 import { getGraph } from './graph'
 import { perfBudget } from './test-utils'
-import { listActivity, rebuildTimeLinks } from './time'
+import { getTimeContext, listActivity, rebuildTimeLinks } from './time'
 
 const MIN = 60_000
 const T0 = new Date(2026, 9, 8, 9, 0).getTime() // local time 2026-10-08 09:00
@@ -98,5 +98,53 @@ describe('listActivity', () => {
       { path: 'Folder/a.md', title: 'a', ts: T0, kind: 'create' },
       { path: 'Folder/a.md', title: 'a', ts: T0 + 2, kind: 'edit' }
     ])
+  })
+})
+
+describe('getTimeContext', () => {
+  it('reads notes and edit events from the DB (open and create do not count)', () => {
+    const db = openDb(':memory:')
+    const a = note(db, 'Journal/a.md', '2026-10-01')
+    const b = note(db, 'Journal/b.md', '2026-10-02')
+    const c = note(db, 'c.md', '2026-10-01')
+    insertEvent(db, a, T0, 'create')
+    insertEvent(db, a, T0 + MIN, 'edit')
+    insertEvent(db, c, T0 + 2 * MIN, 'edit')
+    insertEvent(db, b, T0 + 3 * MIN, 'open')
+    const ctx = getTimeContext(db, 'Journal/a.md', DEFAULT_TIME_SETTINGS)
+    expect(ctx.sessions).toEqual([
+      {
+        start: T0 + MIN,
+        end: T0 + 2 * MIN,
+        noteCount: 2,
+        batch: false,
+        notes: [{ path: 'c.md', title: 'c', eventDate: '2026-10-01' }]
+      }
+    ])
+    expect(ctx.sameDay.map((n) => n.path)).toEqual(['c.md'])
+    expect(ctx.next?.path).toBe('Journal/b.md')
+    expect(getTimeContext(db, 'missing.md', DEFAULT_TIME_SETTINGS).sessions).toEqual([])
+  })
+
+  it('finishes within 100ms for 1000 notes and 50,000 edit events', () => {
+    const db = openDb(':memory:')
+    db.transaction(() => {
+      for (let i = 0; i < 1000; i++) {
+        note(db, `Journal${i % 10}/note${i}.md`, `2026-${String((i % 12) + 1).padStart(2, '0')}-01`)
+      }
+      for (let i = 0; i < 50_000; i++) {
+        insertEvent(
+          db,
+          ((i * 7919) % 1000) + 1,
+          T0 + i * 5 * MIN + Math.floor(i / 20) * 120 * MIN,
+          'edit'
+        )
+      }
+    })()
+    const t = performance.now()
+    const ctx = getTimeContext(db, 'Journal0/note0.md', DEFAULT_TIME_SETTINGS)
+    const ms = performance.now() - t
+    expect(ctx.sessions.length).toBeGreaterThan(10)
+    expect(ms).toBeLessThan(perfBudget(100))
   })
 })

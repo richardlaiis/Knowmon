@@ -5,10 +5,12 @@ import {
   findNode,
   isWithin,
   movedInto,
+  addFileFolder,
   parentOf,
   newItemPath,
   remapPath,
   filePaths,
+  isImageFile,
   renamedPath,
   type NewItem
 } from './tree'
@@ -30,6 +32,13 @@ const tree: TreeNode = {
 }
 
 describe('tree helpers', () => {
+  it("addFileFolder: the current note's or PDF's folder, or the root", () => {
+    expect(addFileFolder('Courses/Circuits/Lab 3.md')).toBe('Courses/Circuits')
+    expect(addFileFolder('Courses/Circuits/slides.pdf')).toBe('Courses/Circuits')
+    expect(addFileFolder('Welcome.md')).toBe('')
+    expect(addFileFolder(null)).toBe('')
+  })
+
   it('parentOf', () => {
     expect(parentOf('a/b/c.md')).toBe('a/b')
     expect(parentOf('c.md')).toBe('')
@@ -55,6 +64,18 @@ describe('tree helpers', () => {
     expect(() => newItemPath(tree, file(''), '  ')).toThrow()
     expect(() => newItemPath(tree, folder(''), 'a/b')).toThrow()
     expect(() => newItemPath(tree, file(''), '.hidden')).toThrow()
+  })
+
+  it('isImageFile and renamedPath for images: the extension is kept unless another image extension is typed', () => {
+    expect(isImageFile('Lab/scope.PNG')).toBe(true)
+    expect(isImageFile('Lab/notes.md')).toBe(false)
+    expect(isImageFile('Lab/paper.pdf')).toBe(false)
+    expect(renamedPath({ path: 'Lab/scope.png', kind: 'file' }, 'Scope v2')).toBe(
+      'Lab/Scope v2.png'
+    )
+    expect(renamedPath({ path: 'Lab/scope.png', kind: 'file' }, 'scope.jpg')).toBe('Lab/scope.jpg')
+    expect(renamedPath({ path: 'scope.png', kind: 'file' }, ' 電路圖 ')).toBe('電路圖.png')
+    expect(() => renamedPath({ path: 'Lab/scope.png', kind: 'file' }, 'a/b')).toThrow()
   })
 
   it('renamedPath keeps a PDF a PDF', () => {

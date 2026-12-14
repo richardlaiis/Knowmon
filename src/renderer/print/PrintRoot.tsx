@@ -15,7 +15,7 @@ export function PrintRoot({
   if (!job || !root) return null
   return createPortal(
     job.kind === 'note' ? (
-      <NotePrint path={job.path} doc={job.doc} onReady={onReady} />
+      <NotePrint path={job.path} doc={job.doc} assets={job.assets} onReady={onReady} />
     ) : (
       <GraphPrint model={job.model} caption={job.caption} onReady={onReady} />
     ),

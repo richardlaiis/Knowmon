@@ -14,7 +14,7 @@ That means you can:
 
 ### Create
 
-- The "New note" and "New folder" icons at the top of the left sidebar create items at the vault root.
+- The "New note" and "New folder" icons at the top of the left sidebar create items at the vault root. The "Add file" icon next to them copies existing Markdown notes, PDFs or images from your computer into the vault (see [Interface](interface.md#adding-files-from-your-computer)).
 - Right-click a folder in the file tree → **New note** / **New folder** to create inside it.
 
 A name box appears in the file tree. The item is only created when you press `Enter` (or click elsewhere); `Esc` or an empty name cancels. Two notes in the same folder can't share a name (ignoring case).
@@ -70,8 +70,8 @@ Press `Ctrl+E` or the **Live preview / Source** button at the top right to switc
 | Quote           | `> quote`                          |                                      |
 | Horizontal rule | `---`                              |                                      |
 | Code block      | ` ```python ` … ` ``` `            | Syntax highlighted by language       |
-| Image           | `![caption](attachments/pic.png)`  | See "Images" below                   |
-| PDF             | `![](attachments/paper.pdf)`       | See "PDFs" below                     |
+| Image           | `![[pic.png]]`                     | See "Images" below                   |
+| PDF             | `![[paper.pdf]]`                   | See "PDFs" below                     |
 | Frontmatter     | A `---` block at the top           | See [Properties](properties.md)      |
 | Table           | `\| col \| col \|` + separator row | See "Tables" below                   |
 | Math            | `$x^2$`, `$$ … $$`                 | See "Math" below                     |
@@ -123,56 +123,107 @@ def greet(name):
 
 ### External links
 
-To avoid accidental clicks while typing, external links open only with **`Ctrl`+click**, in your system browser. Only `http`, `https`, and `mailto` links are allowed.
+Links to web pages and email addresses use standard Markdown:
+
+```markdown
+[Obsidian's website](https://obsidian.md)
+[Email me](mailto:someone@example.com)
+```
+
+- When the cursor isn't on the link, only its text is shown ("Obsidian's website"), styled as a link; move the cursor onto it to edit the `[text](address)` syntax.
+- To avoid accidental clicks while typing, a link opens only with **`Ctrl`+click**, in your system browser.
+- Only `http`, `https` and `mailto` addresses open. Others, such as `file://` or a path on your computer, don't.
+- A bare address (`https://obsidian.md` on its own, or in `<…>`) isn't clickable. Write it as `[text](address)`; the text can be the address itself.
+
+**Links between notes** use `[[ ]]`, not Markdown links:
+
+```markdown
+[[Deep Work]]
+[[Deep Work|this book]]
+[[paper.pdf]]
+```
+
+The first links to the note "Deep Work". The second shows "this book" but opens the same note, and the third opens the PDF in a tab. Typing `[[` suggests notes and PDFs. See [Links](links.md) for how they work. A Markdown link to a note, such as `[text](Other note.md)`, isn't opened by Knowmon; use `[[Other note]]` instead.
 
 ## Images
+
+Images (and PDFs) are embedded with `![[file name]]`, the same syntax as Obsidian. The file is found **by name anywhere in the vault**, the same way `[[links]]` find notes, so you don't need to know which folder it's in or write a path.
 
 ### Adding images
 
 - **Paste**: take a screenshot and press `Ctrl+V` in a note.
 - **Drag in**: drag an image file from your file manager into the editor.
+- **Insert file**: click **Insert file** above the note and pick one or more images (or PDFs).
+- **Add file** (the icon at the top of the sidebar): copies images into the current note's folder without inserting anything; embed them afterwards with `![[name]]`.
 
-The image is saved to an `attachments/` folder at the vault root, and image syntax is inserted at the cursor:
+Each image is saved in the same folder as the note, and an embed is inserted at the cursor:
 
 ```markdown
-![](<attachments/Pasted image 20261020143015.png>)
+![[Pasted image 20261020143015.png]]
 ```
 
-- The path is relative to the current note; it's wrapped in `< >` when the file name has spaces or parentheses.
-- Pasted screenshots are named `Pasted image YYYYMMDDHHmmss.png`; dragged files keep their names.
-- If the name is taken, a number is added — existing files are **never overwritten**.
+- Pasted screenshots are named `Pasted image YYYYMMDDHHmmss.png`; dragged files keep their names (characters that would break the embed, such as `#`, `|`, `[` and `]`, become `-`).
+- If the name is taken, a number is added — existing files are **never overwritten**. If another image elsewhere in the vault has the same name, the embed includes part of the folder so it points to the right one.
 - Each file can be up to 50 MB.
 - If the clipboard also holds text, it's pasted as text.
 
-### Image path rules
+### Embedding an image that's already in the vault
 
-Knowmon supports only standard Markdown, `![caption](path)`, and the path must be **relative to the folder the note is in**:
+If the image is already in the vault, for example in a folder brought over from Obsidian or copied there with your file manager, you don't need to add it again:
 
-| You write                                         | Shown?                               |
-| ------------------------------------------------- | ------------------------------------ |
-| `![](attachments/a.png)` (note at the root)       | ✓                                    |
-| `![](../attachments/a.png)` (note in a subfolder) | ✓                                    |
-| `![](<my image.png>)` or `![](my%20image.png)`    | ✓ either works for names with spaces |
-| `![](https://example.com/a.png)`                  | ✗ web images aren't shown            |
-| `![](/home/me/a.png)`                             | ✗ absolute paths aren't supported    |
-| `![[a.png]]`                                      | ✗ wikilink embeds aren't supported   |
+1. Type `![[` where the image should go.
+2. Keep typing part of its name; the suggestions list the vault's images (marked **IMG**) first.
+3. Pick one: `![[circuit.png]]` is inserted and the image appears.
 
-If the file can't be found, you'll see a red "Image not found".
+You can also type the whole embed yourself, e.g. `![[circuit.png]]`. Images in hidden folders (whose names start with `.`) aren't found.
 
-> **Tip**: if you move images out of `attachments` yourself, update the paths in your notes.
+### Writing embeds
 
-When the cursor isn't on the image's line, the syntax is replaced by the image; when it is, you see both. Source mode doesn't show images.
+| You write                       | Result                                                              |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `![[circuit.png]]`              | The image, wherever `circuit.png` is in the vault                   |
+| `![[Lab 3/circuit.png]]`        | Use part of the path when two images share a name                   |
+| `![[circuit.png\|300]]`         | 300 pixels wide (`\|300x200` sets the height too)                   |
+| `![[circuit.png\|center]]`      | On its own line, centered (`\|left` and `\|right` work too)         |
+| `![[circuit.png\|50%]]`         | On its own line, half the note's width (any 1–100 %)                |
+| `![[circuit.png\|center\|60%]]` | Both, in any order                                                  |
+| `![[circuit.png\|Figure 1]]`    | "Figure 1" as the caption (shown on hover)                          |
+| `![[slides.pdf]]`               | The PDF preview (see "PDFs" below)                                  |
+| `![[slides.pdf#page=5]]`        | The PDF preview, starting at page 5                                 |
+| `![[Some note]]`                | A normal link to the note (embedding a note's text isn't supported) |
+
+- An image with an alignment or a percentage width gets its own line; text doesn't flow beside it. Without either, it sits in the line like a word, as before.
+- Names are matched case-insensitively; if two files have the same name, the one with the shorter path wins.
+- A missing file shows a red "Image not found".
+- Typing `![[` suggests the vault's images first (marked **IMG**), then notes and PDFs.
+- Moving an image to another folder doesn't break its embeds, as long as its name stays unique.
+- Web images (`https://…`) aren't shown.
+- Standard Markdown image syntax, `![caption](path)`, **isn't shown as an image**: it stays as plain text. Rewrite it as `![[file name]]`.
+
+### Layout toolbar
+
+Hover over an image to show a small toolbar on it:
+
+| Button           | Does                                                  |
+| ---------------- | ----------------------------------------------------- |
+| ⇤ ↔ ⇥            | Align left, center or right                           |
+| 25% 50% 75% 100% | Width as a share of the note's width                  |
+| ↺                | Reset: back to the image's own size, in the text line |
+
+The buttons rewrite the embed for you (for example to `![[circuit.png|center|50%]]`), so you can also see and edit the result in the text. `Ctrl+Z` undoes a click. The caption and the rest of the embed are kept. Obsidian ignores the alignment and percentage options, so the notes still open there (at the image's normal size).
+
+When the cursor isn't on the embed, the syntax is replaced by the image; when it is, you see both. Source mode doesn't show images. Embeds are included when you export a note to PDF.
 
 ## PDFs
 
 ### Adding a PDF
 
-To add a PDF to the vault on its own, right-click a folder in the file tree (or empty space in the tree, for the vault root) and choose **Add file…**. Pick one or more PDFs or Markdown (`.md`) files: they're copied into that folder (a number is added if the name is taken; nothing is overwritten). A `.md` file becomes a normal note: it's indexed, searchable and linkable, and its history starts when you add it. If you add a single file, it opens in a new tab.
+To add a PDF to the vault on its own, click the **Add file** icon at the top of the sidebar (it copies into the folder of the current note or PDF), or right-click a folder in the file tree (or empty space in the tree, for the vault root) and choose **Add file…**. Both accept PDFs, Markdown (`.md`) files and images; files are copied into that folder (a number is added if the name is taken; nothing is overwritten). A `.md` file becomes a normal note: it's indexed, searchable and linkable, and its history starts when you add it. If you add a single note or PDF, it opens in a new tab.
 
-To add a PDF and show it in a note at the same time, click **Insert file** above the note and pick one or more files (PDFs or images) in the dialog. Each file is copied to the `attachments/` folder at the vault root, with the same naming rules as images (a number is added if the name is taken, at most 50 MB per file), and an embed is inserted at the cursor:
+To add a PDF and show it in a note at the same time, click **Insert file** above the note and pick one or more files (PDFs or images) in the dialog. Each file is copied into the note's folder, with the same naming rules as images (a number is added if the name is taken, at most 50 MB per file), and an embed is inserted at the cursor:
 
 ```markdown
-![](<../attachments/My paper.pdf>)
+![[My paper.pdf]]
 ```
 
 Pasting or dragging files into the editor still works for images only.
@@ -182,13 +233,13 @@ Pasting or dragging files into the editor still works for images only.
 - **In the note**: the embed becomes a scrollable preview of the PDF's pages, fitted to the note's width, with the file name and page count above it. Click the file name to see the raw syntax, as with images. **Open** shows the PDF in its own tab (`Ctrl`+click: in a new tab).
 - **In a tab**: PDFs are listed in the file tree with their `.pdf` extension. Clicking one opens it in a tab, like a note (`Ctrl`+click or middle click for a new tab). The bar above the pages shows the current page and has zoom out (−), zoom in (+) and **Fit width**. You can select and copy the text of the PDF.
 - Pages are always shown as white paper, also in the dark theme.
-- Paths follow the same rules as images (relative to the note). A missing file shows a red "PDF not found".
-- You can rename, move and delete PDFs in the file tree; renaming keeps the `.pdf` extension. Notes that embed a PDF aren't updated when it moves, so update their paths yourself.
+- PDFs are found by name like images (see "Writing embeds" above). `![[slides.pdf#page=5]]` opens the preview at page 5. A missing file shows a red "PDF not found".
+- You can rename, move and delete PDFs in the file tree; renaming keeps the `.pdf` extension. Moving a PDF doesn't break its embeds; renaming it does, so update `![[…]]` in your notes.
 - When you export a note to PDF, an embedded PDF appears as a small "PDF: name.pdf" box, not as its pages.
 
-### Linking to a PDF you already have
+### Embedding or linking a PDF you already have
 
-- **Preview**: type `![](` and a list of the vault's PDFs appears; choosing one fills in the path relative to the note, e.g. `![](../attachments/paper.pdf)`, and the preview shows up.
+- **Preview**: type `![[` and pick the PDF (marked **PDF**) to insert `![[paper.pdf]]`; the preview shows up. Add `#page=5` to start at page 5: `![[paper.pdf#page=5]]`.
 - **Link**: type `[[` and pick a PDF (marked **PDF**) to insert `[[paper.pdf]]`; `Ctrl`+click it to open the PDF in a tab. See [Links](links.md).
 
 PDF text isn't searched or used by the AI features yet.

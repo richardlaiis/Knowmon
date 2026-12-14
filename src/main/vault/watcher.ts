@@ -1,7 +1,7 @@
 // chokidar is used only as a "something changed" trigger; the actual changes come from Vault.reconcile
 import { watch } from 'chokidar'
 import type { VaultChange } from '../../shared/types'
-import { isPdfPath } from '../../shared/assets'
+import { embedKind } from '../../shared/assets'
 import { isIgnored, toRel } from './paths'
 
 export interface Watcher {
@@ -28,7 +28,8 @@ export function watchVault(
   watcher.on('all', (event, p) => {
     if (event === 'addDir') dirChanges.push({ type: 'add', path: toRel(root, p) })
     if (event === 'unlinkDir') dirChanges.push({ type: 'unlink', path: toRel(root, p) })
-    if ((event === 'add' || event === 'change' || event === 'unlink') && isPdfPath(p)) {
+    // PDFs and images aren't notes, so reconcile doesn't report them: pass their changes through for the file tree and embeds
+    if ((event === 'add' || event === 'change' || event === 'unlink') && embedKind(p)) {
       dirChanges.push({ type: event, path: toRel(root, p) })
     }
     if (timer) clearTimeout(timer)

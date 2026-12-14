@@ -79,6 +79,27 @@ export function FolderOpenIcon(props: IconProps): React.JSX.Element {
   )
 }
 
+/** Upload: an arrow rising out of an open tray. Adds existing files (Markdown, PDF, image); no page outline, so it reads apart from New note */
+export function AddFileIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Icon {...props}>
+      <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5" />
+      <path d="M4 14v3.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V14" />
+    </Icon>
+  )
+}
+
+/** A picture: framed, with a sun and a hill (images in the file tree and their tabs) */
+export function ImageIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="M20.5 15.5l-4.5-4.5-9 8.5" />
+    </Icon>
+  )
+}
+
 export function NewFolderIcon(props: IconProps): React.JSX.Element {
   return (
     <Icon {...props}>
@@ -135,6 +156,16 @@ export function TimelineIcon(props: IconProps): React.JSX.Element {
       <path d="M3 12h18M8 5v3.5M16 15.5V19" />
       <circle cx="8" cy="12" r="2.2" fill="currentColor" />
       <circle cx="16" cy="12" r="2.2" fill="currentColor" />
+    </Icon>
+  )
+}
+
+/** Two overlapping circles: links of mixed kinds (time and semantic) */
+export function HybridIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Icon {...props}>
+      <circle cx="9" cy="12" r="6" />
+      <circle cx="15" cy="12" r="6" />
     </Icon>
   )
 }

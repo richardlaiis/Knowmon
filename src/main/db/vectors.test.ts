@@ -16,6 +16,7 @@ import {
   nearestNotes,
   pendingChunks,
   setChunks,
+  similarNotes,
   storeEmbeddings,
   vecAvailable,
   vectorModel
@@ -46,6 +47,41 @@ function embedAll(db: DB, vectors: Record<string, number[]>): number[] {
     pendingChunks(db, 1000).map((c) => ({ id: c.id, vector: vectors[c.text] }))
   )
 }
+
+describe('similarNotes', () => {
+  it('lists the most similar notes above the threshold, most similar first, without the note itself', () => {
+    const db = openDb(':memory:')
+    expect(similarNotes(db, 1, 3, 0.5)).toBeNull() // no vector tables yet
+    const ids = ['a', 'b', 'c', 'd', 'e', 'none'].map((t) => note(db, `${t}.md`))
+    for (const [id, t] of ids.slice(0, 5).map((id, i) => [id, 'abcde'[i]] as const)) {
+      setChunks(db, id, [chunk(t)])
+    }
+    ensureVectorTables(db, 'm', 2)
+    embedAll(db, {
+      a: [1, 0],
+      b: [0.9, 0.1], // cos ≈ 0.99
+      c: [0.6, 0.4], // cos ≈ 0.83
+      d: [0.5, 0.5], // cos ≈ 0.71
+      e: [0, 1] // cos = 0
+    })
+    const [a, b, c, d] = ids
+    const sims = (k: number, threshold: number): [number, number][] =>
+      similarNotes(db, a, k, threshold)!.map((n) => [
+        ids[['a', 'b', 'c', 'd', 'e'].indexOf(n.title)],
+        Math.round(n.similarity * 100)
+      ])
+    expect(sims(3, 0.5)).toEqual([
+      [b, 99],
+      [c, 83],
+      [d, 71]
+    ])
+    expect(sims(3, 0.8).map(([id]) => id)).toEqual([b, c])
+    expect(sims(1, 0.5).map(([id]) => id)).toEqual([b])
+    expect(similarNotes(db, a, 3, 0.999)).toEqual([])
+    expect(similarNotes(db, a, 3, 0.5)![0]).toMatchObject({ path: 'b.md', title: 'b' })
+    expect(similarNotes(db, ids[5], 3, 0.5)).toBeNull() // a note without a vector
+  })
+})
 
 describe('vectors', () => {
   it('sqlite-vec is loaded', () => {

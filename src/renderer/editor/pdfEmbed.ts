@@ -24,12 +24,14 @@ const mounted = new WeakMap<HTMLElement, { root: Root | null; destroyed: boolean
 export class PdfEmbedWidget extends WidgetType {
   constructor(
     /** Vault-relative path */
-    readonly path: string
+    readonly path: string,
+    /** `![[x.pdf#page=5]]`: the page shown first (1-based) */
+    readonly page?: number
   ) {
     super()
   }
   eq(other: PdfEmbedWidget): boolean {
-    return other.path === this.path
+    return other.path === this.path && other.page === this.page
   }
   get estimatedHeight(): number {
     return PDF_EMBED_HEIGHT
@@ -39,6 +41,7 @@ export class PdfEmbedWidget extends WidgetType {
     wrap.className = 'cm-lp-pdf'
     wrap.style.height = `${PDF_EMBED_HEIGHT}px`
     const path = this.path
+    const initialPage = this.page
     const state: { root: Root | null; destroyed: boolean } = { root: null, destroyed: false }
     mounted.set(wrap, state)
     void Promise.all([import('react'), import('react-dom/client'), import('../pdf/PdfEmbed')])
@@ -48,6 +51,7 @@ export class PdfEmbedWidget extends WidgetType {
         state.root.render(
           React.createElement(PdfEmbed, {
             path,
+            initialPage,
             onOpen: (newTab: boolean) => view.state.facet(openFile)?.(path, newTab),
             onLayout: () => view.requestMeasure()
           })

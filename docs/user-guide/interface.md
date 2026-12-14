@@ -8,8 +8,8 @@ Once a vault is open, the Knowmon window has three columns:
 │              ├──────────────────────────────────┤                  │
 │ Logo + vault │                                  │ Backlinks        │
 │ Files Search │   Editor / Graph / Timeline      │ Local graph      │
-│   + 3 icons  │                                  │ AI               │
-│              │                                  │                  │
+│   + 3 icons  │                                  │ Hybrid links     │
+│              │                                  │ AI               │
 │              │                                  │                  │
 │ File tree    │                                  │                  │
 │ or results   │                                  │                  │
@@ -24,12 +24,22 @@ Drag the dividers between columns to resize them; **double-click a divider** to 
 
 ### Header
 
-| Element             | What it does                                                 |
-| ------------------- | ------------------------------------------------------------ |
-| Logo and vault name | Hover to see the full path; click to switch to another vault |
-| New note icon       | Create a note at the vault root                              |
-| New folder icon     | Create a folder at the vault root                            |
-| Moon / sun icon     | Switch between dark and light themes                         |
+| Element                             | What it does                                                      |
+| ----------------------------------- | ----------------------------------------------------------------- |
+| Logo and vault name                 | Hover to see the full path; click to switch to another vault      |
+| New note icon                       | Create a note at the vault root                                   |
+| New folder icon                     | Create a folder at the vault root                                 |
+| Add file icon (arrow out of a tray) | Add Markdown notes, PDFs or images from your computer (see below) |
+| Moon / sun icon                     | Switch between dark and light themes                              |
+
+### Adding files from your computer
+
+Click the **Add file** icon (a page with an arrow) at the top of the sidebar and pick one or more Markdown notes (`.md`), PDFs or images. They're copied into the folder of the note or PDF in the current tab, or the vault root when the current tab is the graph or timeline; hover the icon to see where they'll go. To pick the folder yourself, right-click it in the file tree and choose **Add file…**.
+
+- A `.md` file becomes a normal note (indexed, searchable, linkable). A PDF appears in the file tree.
+- An image appears in the file tree; embed it in a note with `![[name.png]]`.
+- If you add a single file, it opens in a new tab.
+- A number is added if a name is taken — nothing is overwritten. Each file can be up to 50 MB.
 
 ### Navigation buttons
 
@@ -43,13 +53,14 @@ Drag the dividers between columns to resize them; **double-click a divider** to 
 | Timeline icon (dots on line) | Open the timeline tab (`Ctrl+Shift+T`) — see [Time context](time.md) |
 | Arrow icon                   | Open the Quick switcher (`Ctrl+O`)                                   |
 
-When the sidebar is very narrow, **Files** and **Search** show only their icons. The same goes for the right panel's tabs.
+When the sidebar is very narrow, **Files** and **Search** show only their icons. The right panel's tabs do the same: at its usual width only the active tab shows its name, and when very narrow all of them are icons (hover for the name).
 
 ### File tree
 
-- Folders come first. Only `.md` notes are listed — images and other files aren't shown (though folders holding them are).
+- Folders come first. Notes (`.md`), PDFs and images are listed, each with its own icon; other files aren't shown (though folders holding them are).
+- **Click an image** to open it in its own tab. It fits the window; **100%** shows it at its actual size (scroll to see the rest) and **Fit** goes back. The bar above shows its size in pixels.
 - Files and folders whose names start with `.` (like `.git`, `.obsidian`, `.knowmon`) are hidden.
-- **Right-click** for New note, New folder (created inside the folder you clicked), Rename, and Delete.
+- **Right-click** for New note, New folder, Add file… (all inside the folder you clicked), Rename, and Delete.
 - **Drag** a note or folder onto another folder to move it; drop on empty space to move it to the root. Hover over a collapsed folder for about 0.6 seconds while dragging and it opens.
 
 ### Settings
@@ -111,15 +122,16 @@ Tabs are remembered: close Knowmon, reopen the same vault, and your tabs are bac
 
 ## Right panel
 
-The right panel follows the **current note tab**. It has three tabs:
+The right panel follows the **current note tab**. It has four tabs:
 
-| Tab             | Contents                                                                                                             |
-| --------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **Backlinks**   | Notes that link here, with the line containing each link. See [Links](links.md)                                      |
-| **Local graph** | A small graph centered on the current note. See [Graph](graph.md)                                                    |
-| **AI**          | Chat, Agent, Summary, plus AI status and settings. See [Summary and Chat](summary-and-chat.md) and [Agent](agent.md) |
+| Tab              | Contents                                                                                                                                                              |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Backlinks**    | Notes that link here, with the line containing each link. See [Links](links.md)                                                                                       |
+| **Local graph**  | A small graph centered on the current note. See [Graph](graph.md)                                                                                                     |
+| **Hybrid links** | The note's previous / next, notes from the same day, the 3 most similar notes, and the notes written together with it. See [Time context](time.md#hybrid-links-panel) |
+| **AI**           | Chat, Agent, Summary, plus AI status and settings. See [Summary and Chat](summary-and-chat.md) and [Agent](agent.md)                                                  |
 
-When the current tab is the graph or timeline, Backlinks and Local graph show "No note is open in this tab."
+When the current tab is the graph or timeline, Backlinks, Local graph and Hybrid links show "No note is open in this tab."
 
 ## Themes
 

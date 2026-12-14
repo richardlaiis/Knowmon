@@ -164,8 +164,27 @@ describe('renamePaths / removePaths', () => {
   })
 })
 
+describe('image tabs', () => {
+  it('an image path opens as an image tab, a PDF as a PDF tab, anything else as a note', () => {
+    const s = build('Lab/scope.png', 'Slides/L5.pdf', 'Lab 3.md')
+    expect(s.tabs.map((t) => t.kind)).toEqual(['image', 'pdf', 'note'])
+    expect(tabTitle(s.tabs[0])).toBe('scope.png')
+  })
+})
+
 describe('serializeTabs / restoreTabs', () => {
   const exists = (p: string): boolean => p !== 'Deleted.md'
+
+  it('restores image tabs whose file still exists', () => {
+    const raw = {
+      tabs: [
+        { kind: 'image', path: 'Lab/scope.png' },
+        { kind: 'image', path: 'Deleted.md' }
+      ],
+      active: 0
+    }
+    expect(show(restoreTabs(raw, exists, ids()))).toEqual(['Lab/scope.png*'])
+  })
 
   it('restores after saving, with the same active tab', () => {
     let s = build('a.md', 'graph', 'b.md')

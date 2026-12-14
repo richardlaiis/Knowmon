@@ -8,7 +8,7 @@ import { noteName } from './note'
 
 /** What the caller asks to export */
 export type ExportRequest =
-  | { kind: 'note'; path: string; doc: string }
+  | { kind: 'note'; path: string; doc: string; assets?: readonly string[] }
   | {
       kind: 'graph'
       snapshot: GraphSnapshot
@@ -19,7 +19,8 @@ export type ExportRequest =
 
 /** What PrintRoot renders */
 export type PrintJob =
-  { kind: 'note'; path: string; doc: string } | { kind: 'graph'; model: SvgModel; caption: string }
+  | { kind: 'note'; path: string; doc: string; assets?: readonly string[] }
+  | { kind: 'graph'; model: SvgModel; caption: string }
 
 /** The PDF's Title metadata (printToPDF takes it from document.title): the note's name, or the graph's file name */
 export function pdfTitle(req: ExportRequest): string {

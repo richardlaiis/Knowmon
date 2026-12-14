@@ -1,5 +1,6 @@
 // A note laid out for printing: the same Markdown renderer as AI replies (React elements, no HTML strings) in note mode
 import { useEffect, useMemo, useState } from 'react'
+import { createLinkResolver } from '../../shared/links'
 import { Markdown } from '../chat/Markdown'
 import { parseMarkdown } from '../chat/parseMarkdown'
 import { codeKey, highlight, type CodeToken } from './highlight'
@@ -8,12 +9,23 @@ import { codeBlocks, noteName, startsWithTitle } from './note'
 export interface NotePrintProps {
   path: string
   doc: string
+  /** The vault's images and PDFs, for ![[name.png]] embeds */
+  assets?: readonly string[]
   /** Called once code highlighting is done and the note is in the DOM */
   onReady: () => void
 }
 
-export function NotePrint({ path, doc, onReady }: NotePrintProps): React.JSX.Element | null {
-  const tree = useMemo(() => parseMarkdown(doc, { note: { path } }), [doc, path])
+export function NotePrint({
+  path,
+  doc,
+  assets,
+  onReady
+}: NotePrintProps): React.JSX.Element | null {
+  const resolveAsset = useMemo(() => (assets ? createLinkResolver(assets) : undefined), [assets])
+  const tree = useMemo(
+    () => parseMarkdown(doc, { note: { path, resolveAsset } }),
+    [doc, path, resolveAsset]
+  )
   const [tokens, setTokens] = useState<Map<string, CodeToken[]> | null>(null)
 
   useEffect(() => {
@@ -41,7 +53,7 @@ export function NotePrint({ path, doc, onReady }: NotePrintProps): React.JSX.Ele
       <Markdown
         className="print-md"
         text={doc}
-        note={{ path }}
+        note={{ path, resolveAsset }}
         headingOffset={0}
         renderCode={(text, lang) =>
           tokens.get(codeKey(text, lang))?.map((t, i) =>

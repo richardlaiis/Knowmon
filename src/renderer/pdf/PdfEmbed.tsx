@@ -7,6 +7,8 @@ import { usePdfDocument } from './usePdfDocument'
 
 interface PdfEmbedProps {
   path: string
+  /** The page scrolled to first (1-based) */
+  initialPage?: number
   /** Opens the PDF in its own tab (new tab with Ctrl/Cmd or middle click) */
   onOpen: (newTab: boolean) => void
   /** The widget's height changed (loading → pages), so CodeMirror must measure again */
@@ -63,6 +65,7 @@ function PdfEmbed(props: PdfEmbedProps): React.JSX.Element {
           doc={state.doc}
           scale={fitWidthScale(sizes, width)}
           className="cm-lp-pdf-pages"
+          initialPage={props.initialPage}
           onSizes={onSizes}
           onWidth={onWidth}
         />

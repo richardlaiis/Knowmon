@@ -102,28 +102,35 @@ describe('operations inside the app', () => {
     expect(fs.existsSync(path.join(root, '..', 'outside'))).toBe(false)
   })
 
-  it('saveAttachment saves to attachments/, numbering duplicates and never overwriting', async () => {
+  it('saveAttachment saves next to the note, numbering duplicates and never overwriting', async () => {
     const v = await open()
     const changes: VaultChange[] = []
     v.onChange((c) => changes.push(c))
     const bytes = new Uint8Array([137, 80, 78, 71])
     expect(await v.saveAttachment('Journal/2026-10-06.md', 'Pasted image 1.png', bytes)).toBe(
-      'attachments/Pasted image 1.png'
+      'Journal/Pasted image 1.png'
     )
-    expect(await v.saveAttachment('Welcome.md', 'Pasted image 1.png', new Uint8Array([1]))).toBe(
-      'attachments/Pasted image 1 1.png'
+    expect(
+      await v.saveAttachment('Journal/2026-10-05.md', 'Pasted image 1.png', new Uint8Array([1]))
+    ).toBe('Journal/Pasted image 1 1.png')
+    // A note at the root saves at the root
+    expect(await v.saveAttachment('Welcome.md', 'Pasted image 1.png', bytes)).toBe(
+      'Pasted image 1.png'
     )
-    expect([...fs.readFileSync(abs('attachments/Pasted image 1.png'))]).toEqual([...bytes])
-    expect([...fs.readFileSync(abs('attachments/Pasted image 1 1.png'))]).toEqual([1])
-    // The file tree is notified when the folder is first created; images aren't indexed
-    expect(changes).toEqual([{ type: 'add', path: 'attachments' }])
+    expect([...fs.readFileSync(abs('Journal/Pasted image 1.png'))]).toEqual([...bytes])
+    expect([...fs.readFileSync(abs('Journal/Pasted image 1 1.png'))]).toEqual([1])
+    // Only the files are reported (no attachments/ folder any more); images aren't indexed
+    expect(changes).toEqual([
+      { type: 'add', path: 'Journal/Pasted image 1.png' },
+      { type: 'add', path: 'Journal/Pasted image 1 1.png' },
+      { type: 'add', path: 'Pasted image 1.png' }
+    ])
+    expect(fs.existsSync(abs('attachments'))).toBe(false)
     expect(await v.reconcile()).toEqual([])
-    expect(v.list().map((n) => n.path)).not.toContain('attachments/Pasted image 1.png')
+    expect(v.list().map((n) => n.path)).not.toContain('Journal/Pasted image 1.png')
 
     // Paths in the file name are removed
-    expect(await v.saveAttachment('Welcome.md', '../../evil.png', bytes)).toBe(
-      'attachments/evil.png'
-    )
+    expect(await v.saveAttachment('Welcome.md', '../../evil.png', bytes)).toBe('evil.png')
     expect(fs.existsSync(path.join(root, '..', 'evil.png'))).toBe(false)
     await expect(v.saveAttachment('Welcome.md', 'x.md', bytes)).rejects.toThrow(
       'Not a supported image or PDF'
@@ -132,27 +139,48 @@ describe('operations inside the app', () => {
     await expect(v.saveAttachment('attachments', 'a.png', bytes)).rejects.toThrow('Not a note')
   })
 
-  it('saveAttachment saves PDFs too, notifies the file tree, and keeps them out of the index', async () => {
+  it('saveAttachment saves PDFs too, lists them in the file tree, and keeps them out of the index', async () => {
     const v = await open()
     const changes: VaultChange[] = []
     v.onChange((c) => changes.push(c))
     const pdf = new TextEncoder().encode('%PDF-1.4\n')
-    expect(await v.saveAttachment('Welcome.md', '論文.pdf', pdf)).toBe('attachments/論文.pdf')
-    expect(await v.saveAttachment('Welcome.md', '論文.pdf', pdf)).toBe('attachments/論文 1.pdf')
-    expect(fs.readFileSync(abs('attachments/論文.pdf'), 'utf8')).toBe('%PDF-1.4\n')
+    expect(await v.saveAttachment('Journal/2026-10-06.md', '論文.pdf', pdf)).toBe(
+      'Journal/論文.pdf'
+    )
+    expect(await v.saveAttachment('Journal/2026-10-06.md', '論文.pdf', pdf)).toBe(
+      'Journal/論文 1.pdf'
+    )
+    expect(fs.readFileSync(abs('Journal/論文.pdf'), 'utf8')).toBe('%PDF-1.4\n')
     expect(changes).toEqual([
-      { type: 'add', path: 'attachments' },
-      { type: 'add', path: 'attachments/論文.pdf' },
-      { type: 'add', path: 'attachments/論文 1.pdf' }
+      { type: 'add', path: 'Journal/論文.pdf' },
+      { type: 'add', path: 'Journal/論文 1.pdf' }
     ])
     expect(await v.reconcile()).toEqual([])
-    expect(v.list().map((n) => n.path)).not.toContain('attachments/論文.pdf')
+    expect(v.list().map((n) => n.path)).not.toContain('Journal/論文.pdf')
     const tree = await v.tree()
-    const folder = tree.children!.find((c) => c.path === 'attachments')!
-    expect(folder.children!.map((c) => c.path).sort()).toEqual([
-      'attachments/論文 1.pdf',
-      'attachments/論文.pdf'
+    const folder = tree.children!.find((c) => c.path === 'Journal')!
+    expect(folder.children!.map((c) => c.path)).toEqual(
+      expect.arrayContaining(['Journal/論文 1.pdf', 'Journal/論文.pdf'])
+    )
+  })
+
+  it('addFile copies an image into a folder, numbering clashes; not indexed, but listed in assets()', async () => {
+    const v = await open()
+    const changes: VaultChange[] = []
+    v.onChange((c) => changes.push(c))
+    const png = new Uint8Array([137, 80, 78, 71])
+    expect(await v.addFile('Journal', '/home/me/scope.png', png)).toBe('Journal/scope.png')
+    expect(await v.addFile('Journal', 'scope.png', png)).toBe('Journal/scope 1.png')
+    expect([...fs.readFileSync(abs('Journal/scope.png'))]).toEqual([...png])
+    expect(changes).toEqual([
+      { type: 'add', path: 'Journal/scope.png' },
+      { type: 'add', path: 'Journal/scope 1.png' }
     ])
+    expect(v.list().map((n) => n.path)).not.toContain('Journal/scope.png')
+    expect(await v.assets()).toEqual(
+      expect.arrayContaining(['Journal/scope.png', 'Journal/scope 1.png'])
+    )
+    await expect(v.addFile('Journal', 'notes.txt', png)).rejects.toThrow('Only Markdown notes')
   })
 
   it('addFile copies a PDF into a folder, numbering clashes, without indexing it', async () => {
@@ -189,8 +217,12 @@ describe('operations inside the app', () => {
   it('addFile refuses other types, missing or hidden folders and files that are too large', async () => {
     const v = await open()
     const bytes = new Uint8Array([1])
-    await expect(v.addFile('', 'x.docx', bytes)).rejects.toThrow('Only PDFs and .md notes')
-    await expect(v.addFile('', 'x.png', bytes)).rejects.toThrow('Only PDFs and .md notes')
+    await expect(v.addFile('', 'x.docx', bytes)).rejects.toThrow(
+      'Only Markdown notes, PDFs and images'
+    )
+    await expect(v.addFile('', 'x.txt', bytes)).rejects.toThrow(
+      'Only Markdown notes, PDFs and images'
+    )
     await expect(v.addFile('Nowhere', 'x.pdf', bytes)).rejects.toThrow('Folder not found')
     await expect(v.addFile('Welcome.md', 'x.pdf', bytes)).rejects.toThrow('Folder not found')
     await expect(v.addFile('.knowmon', 'x.pdf', bytes)).rejects.toThrow()
@@ -204,11 +236,24 @@ describe('operations inside the app', () => {
   it('a PDF can be renamed or moved but must stay a PDF', async () => {
     const v = await open()
     await v.saveAttachment('Welcome.md', 'a.pdf', new Uint8Array([1]))
-    await v.rename('attachments/a.pdf', 'Journal/b.PDF')
+    await v.rename('a.pdf', 'Journal/b.PDF')
     expect(fs.existsSync(abs('Journal/b.PDF'))).toBe(true)
     await expect(v.rename('Journal/b.PDF', 'Journal/b.md')).rejects.toThrow('.pdf')
     await expect(v.rename('Welcome.md', 'Welcome.pdf')).rejects.toThrow('.md')
     expect(v.list().map((n) => n.path)).not.toContain('Journal/b.md')
+  })
+
+  it('an image can be renamed or moved but must stay an image', async () => {
+    const v = await open()
+    await v.saveAttachment('Welcome.md', 'scope.png', new Uint8Array([1]))
+    await v.rename('scope.png', 'Journal/scope v2.JPG')
+    expect(fs.existsSync(abs('Journal/scope v2.JPG'))).toBe(true)
+    await expect(v.rename('Journal/scope v2.JPG', 'Journal/scope.md')).rejects.toThrow('image')
+    await expect(v.rename('Journal/scope v2.JPG', 'Journal/scope.pdf')).rejects.toThrow('image')
+    expect(await v.assets()).toContain('Journal/scope v2.JPG')
+    expect(
+      (await v.tree()).children!.find((c) => c.path === 'Journal')!.children!.map((c) => c.path)
+    ).toContain('Journal/scope v2.JPG')
   })
 
   it('write writes the file and records an edit, at most once per 60 seconds per event kind', async () => {
@@ -431,5 +476,18 @@ describe('watcher', () => {
     await new Promise((r) => setTimeout(r, 300))
     writeExternal('Welcome.md', 'Written by an external editor')
     await expect(got).resolves.toEqual({ type: 'change', path: 'Welcome.md' })
+  }, 10_000)
+
+  it('images added outside the app are reported and listed in assets()', async () => {
+    const v = await open({ watch: true, debounceMs: 50 })
+    const got = new Promise<VaultChange>((resolve) => {
+      v.onChange((c) => {
+        if (c.path.endsWith('.png')) resolve(c)
+      })
+    })
+    await new Promise((r) => setTimeout(r, 300))
+    writeExternal('Lab/circuit.png', 'png')
+    await expect(got).resolves.toEqual({ type: 'add', path: 'Lab/circuit.png' })
+    expect(await v.assets()).toContain('Lab/circuit.png')
   }, 10_000)
 })

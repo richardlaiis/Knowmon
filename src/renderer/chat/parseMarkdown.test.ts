@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createLinkResolver } from '../../shared/links'
 import { parseMarkdown } from './parseMarkdown'
 
 describe('parseMarkdown', () => {
@@ -234,35 +235,60 @@ describe('parseMarkdown note mode (PDF export)', () => {
     ])
   })
 
-  it('images resolve relative to the note; URLs and escapes show the alt text, embeds the source', () => {
+  it('![](…) stays source in note mode too (only ![[…]] embeds, user decision 2026-12-14), as in chat', () => {
+    const resolveAsset = createLinkResolver(['attachments/chart.png', 'attachments/My paper.pdf'])
     expect(
-      parseMarkdown('![Chart](../attachments/chart.png) ![Web](https://x.org/a.png) ![[Embed]]', {
-        note
+      parseMarkdown('![Chart](../attachments/chart.png) ![Paper](<../attachments/My paper.pdf>)', {
+        note: { ...note, resolveAsset }
       })
     ).toEqual([
       {
         t: 'p',
         children: [
-          { t: 'image', rel: 'attachments/chart.png', alt: 'Chart' },
-          // ![[x]] embeds aren't supported and stay as source
-          txt(' Web ![[Embed]]')
+          txt('![Chart](../attachments/chart.png) ![Paper](<../attachments/My paper.pdf>)')
         ]
       }
     ])
-    expect(parseMarkdown('![x](../../outside.png)', { note })).toEqual([
-      { t: 'p', children: [txt('x')] }
+    // Without resolveAsset, ![[x]] stays as source too
+    expect(parseMarkdown('![[Embed]]', { note })).toEqual([
+      { t: 'p', children: [txt('![[Embed]]')] }
     ])
-    // Chat keeps the image source
     expect(parseMarkdown('![Chart](a.png)')).toEqual([
       { t: 'p', children: [txt('![Chart](a.png)')] }
     ])
   })
 
-  it('PDF embeds in note mode become a pdf node; chat keeps the source', () => {
-    expect(parseMarkdown('See ![Paper](<../attachments/My paper.pdf>)', { note })).toEqual([
-      { t: 'p', children: [txt('See '), { t: 'pdf', rel: 'attachments/My paper.pdf' }] }
+  it('![[…]] embeds are found by name in note mode, with sizes; note embeds and missing files stay source', () => {
+    const resolveAsset = createLinkResolver(['attachments/circuit.png', 'Slides/L5.pdf'])
+    expect(
+      parseMarkdown('![[circuit.png|300]] ![[L5.pdf#page=2]] ![[nope.png]] ![[Embed]]', {
+        note: { ...note, resolveAsset }
+      })
+    ).toEqual([
+      {
+        t: 'p',
+        children: [
+          { t: 'image', rel: 'attachments/circuit.png', alt: '', width: 300 },
+          txt(' '),
+          { t: 'pdf', rel: 'Slides/L5.pdf' },
+          txt(' ![[nope.png]] ![[Embed]]')
+        ]
+      }
     ])
-    expect(parseMarkdown('![](a.pdf)')).toEqual([{ t: 'p', children: [txt('![](a.pdf)')] }])
+  })
+
+  it('image embeds keep their alignment and percentage width for export', () => {
+    const resolveAsset = createLinkResolver(['attachments/circuit.png'])
+    expect(
+      parseMarkdown('![[circuit.png|center|50%]]', { note: { ...note, resolveAsset } })
+    ).toEqual([
+      {
+        t: 'p',
+        children: [
+          { t: 'image', rel: 'attachments/circuit.png', alt: '', percent: 50, align: 'center' }
+        ]
+      }
+    ])
   })
 
   it('task items get checks; ordinary items in the same list are null', () => {

@@ -1,5 +1,7 @@
 # Linking PDFs from notes: suggestions in [[ and ![](…)
 
+> 2026-12-14: the `![](` PDF-path suggestions were removed along with `![](…)` embeds; `![[` suggests PDFs and images instead. See `wiki-embeds-only.md`.
+
 ## Context
 
 PDFs can be added to the vault (`pdf-preview.md`, `add-files.md`), but linking one from a note means typing its path by hand: `[[` suggests only notes, and nothing suggests paths inside `![](…)`. The user wants file-name suggestions for PDFs.

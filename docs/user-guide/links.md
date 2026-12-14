@@ -2,6 +2,8 @@
 
 Links are at the heart of Knowmon. Rather than burying notes in nested folders, link each idea to related ideas. Later, wherever you start, you can follow the links to everything connected.
 
+This page is about links between notes (`[[Note]]`). For links to web pages (`[text](https://…)`) see [External links](notes-and-editing.md#external-links); for showing images and PDFs inside a note (`![[file]]`) see [Images](notes-and-editing.md#images).
+
 ## Writing a link
 
 Wrap a note's name in double square brackets:
@@ -82,7 +84,7 @@ The **Backlinks** tab in the right panel lists every note that links to the curr
 
 ## Beyond written links
 
-Knowmon also creates other kinds of connections. They show up in the graph, not in Backlinks:
+Knowmon also creates other kinds of connections. They show up in the graph and in the right panel's **Hybrid links** tab, not in Backlinks:
 
 - **Time links**: notes written together, notes about the same day, consecutive notes in a folder. See [Time context](time.md).
 - **Semantic links**: notes with similar content (requires local AI). See [Graph](graph.md).

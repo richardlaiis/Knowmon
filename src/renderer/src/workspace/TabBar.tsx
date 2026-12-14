@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   CloseIcon,
   GraphIcon,
+  ImageIcon,
   NoteIcon,
   PdfIcon,
   PlusIcon,
@@ -153,6 +154,8 @@ function TabIcon({ kind }: { kind: Tab['kind'] }): React.JSX.Element {
         ? TimelineIcon
         : kind === 'pdf'
           ? PdfIcon
-          : NoteIcon
+          : kind === 'image'
+            ? ImageIcon
+            : NoteIcon
   return <C size={14} className="tab-icon" />
 }

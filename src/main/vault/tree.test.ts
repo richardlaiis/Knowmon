@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { buildTree, listNotes } from './tree'
+import { buildTree, listAssets, listNotes } from './tree'
 
 let root: string
 
@@ -29,7 +29,9 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
 describe('buildTree', () => {
-  it('folders first, natural zh-Hant ordering, only .md and .pdf, hidden files skipped', async () => {
+  it('folders first, natural zh-Hant ordering, notes, PDFs and images, hidden files skipped', async () => {
+    write('notes.txt')
+    write('.obsidian/icon.png')
     const tree = await buildTree(root)
     expect(tree.path).toBe('')
     expect(tree.children!.map((c) => c.path)).toEqual([
@@ -37,6 +39,7 @@ describe('buildTree', () => {
       '空資料夾',
       '筆記2.md',
       '筆記10.md',
+      '圖片.png', // zh-Hant collation goes by stroke count: 筆 (12) before 圖 (14)
       'a.md',
       'b.md'
     ])
@@ -54,5 +57,14 @@ describe('listNotes', () => {
     expect((await listNotes(root)).sort()).toEqual(
       ['a.md', 'b.md', '日記/2026-10-06.md', '筆記10.md', '筆記2.md'].sort()
     )
+  })
+})
+
+describe('listAssets', () => {
+  it('lists images and PDFs in every folder, skipping notes and hidden folders', async () => {
+    write('Lab 3/電路圖.JPG')
+    write('.obsidian/icon.png')
+    write('attachments/notes.txt')
+    expect(await listAssets(root)).toEqual(['Lab 3/電路圖.JPG', '圖片.png', '日記/paper.pdf'])
   })
 })

@@ -48,7 +48,7 @@ These work everywhere, including inside the editor, and take priority over edito
 | `Ctrl+Shift`+click `[[link]]` | Open in a new tab                                                           |
 | `Ctrl`+click an external link | Open in your system browser (http, https, mailto only)                      |
 | Click a checkbox              | Toggle `- [ ]` / `- [x]` (live preview)                                     |
-| `Ctrl+V` an image             | Paste the image, saved into `attachments/`                                  |
+| `Ctrl+V` an image             | Paste the image, saved next to the note                                     |
 
 ### Text editing
 

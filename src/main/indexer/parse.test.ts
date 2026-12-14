@@ -59,8 +59,14 @@ describe('parseNote', () => {
 describe('extractWikilinks', () => {
   it('supports labels, headings, embeds and the .md extension', () => {
     expect(
-      targets('[[a|label]] [[b#heading]] ![[c.png]] [[d.md]] [[e#heading|label]] [[ f ]]')
-    ).toEqual(['a', 'b', 'c.png', 'd', 'e', 'f'])
+      targets('[[a|label]] [[b#heading]] ![[c.pdf]] [[d.md]] [[e#heading|label]] [[ f ]]')
+    ).toEqual(['a', 'b', 'c.pdf', 'd', 'e', 'f'])
+  })
+
+  it('leaves out images, which are embeds and never notes', () => {
+    expect(targets('![[circuit.png]] ![[Scope.JPG|300]] [[photo.webp]] ![[Note]]')).toEqual([
+      'Note'
+    ])
   })
 
   it('[[target\\|label]] inside a table links to the target', () => {

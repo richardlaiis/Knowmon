@@ -11,6 +11,7 @@ import type {
   NoteEventKind,
   NoteSummary,
   SearchHit,
+  HybridLinks,
   SemanticSettings,
   TimeSettings,
   TreeNode,
@@ -36,23 +37,22 @@ import {
 import { getBacklinks } from '../db/backlinks'
 import { getGraph } from '../db/graph'
 import { rebuildSemanticLinks } from '../db/semantic'
-import { listActivity, rebuildTimeLinks } from '../db/time'
-import { setChunks } from '../db/vectors'
+import { getTimeContext, listActivity, rebuildTimeLinks } from '../db/time'
+import { setChunks, similarNotes } from '../db/vectors'
 import { EventsLog, movedPath, replay } from '../db/events-log'
 import { searchNotes } from '../db/search'
 import { countLinks, parseNote } from '../indexer'
 import { chunkMarkdown } from '../indexer/chunk'
 import {
-  ATTACHMENTS_DIR,
   MAX_ATTACHMENT_BYTES,
   attachmentFileName,
   importFileName,
-  isPdfPath
+  embedKind
 } from '../../shared/assets'
 import { clampSemanticSettings } from '../../shared/llm'
 import { clampTimeSettings } from '../../shared/time'
 import { META_DIR, isNotePath, normalizeRel, resolveInVault, titleFromPath } from './paths'
-import { buildTree, listNotes } from './tree'
+import { buildTree, listAssets, listNotes } from './tree'
 import {
   loadSemanticSettings,
   loadTimeSettings,
@@ -65,6 +65,8 @@ import { watchVault, type Watcher } from './watcher'
 export const EVENT_THROTTLE_MS = 60_000
 
 const EMPTY_HASH = sha256('')
+/** Similar notes listed in the Hybrid links tab */
+const SIMILAR_SHOWN = 3
 
 export interface VaultOptions {
   /** Called on delete; the main process passes shell.trashItem, and tests use the default permanent delete */
@@ -137,6 +139,11 @@ export class Vault {
     return buildTree(this.root)
   }
 
+  /** Every image and PDF in the vault, for `![[…]]` embeds */
+  assets(): Promise<string[]> {
+    return listAssets(this.root)
+  }
+
   /** All notes (sorted by path) */
   list(): NoteSummary[] {
     return listNoteSummaries(this.db)
@@ -178,6 +185,18 @@ export class Vault {
   /** create / edit events in [from, to) */
   activity(from: number, to: number): ActivityEvent[] {
     return listActivity(this.db, from, to)
+  }
+
+  /** The note's time links and its most similar notes, for the Hybrid links tab */
+  hybridLinks(rel: string): HybridLinks {
+    const p = normalizeRel(rel)
+    const note = getNoteByPath(this.db, p)
+    return {
+      ...getTimeContext(this.db, p, this.timeSettings),
+      similar: note
+        ? similarNotes(this.db, note.id, SIMILAR_SHOWN, this.semanticSettings.semanticThreshold)
+        : null
+    }
   }
 
   getTimeSettings(): TimeSettings {
@@ -263,9 +282,9 @@ export class Vault {
   }
 
   /**
-   * Copies a PDF or a Markdown note chosen with "Add file…" in the file tree into a vault folder ('' is the root),
-   * adding a number on a name clash and never overwriting. A note is indexed and recorded like a new note
-   * (its history starts now); a PDF isn't indexed. Returns the vault-relative path.
+   * Copies a Markdown note, PDF or image chosen with "Add file" (sidebar header or file tree) into a vault folder
+   * ('' is the root), adding a number on a name clash and never overwriting. A note is indexed and recorded like a new
+   * note (its history starts now); PDFs and images aren't indexed, only reported. Returns the vault-relative path.
    */
   addFile(folder: string, fileName: string, data: Uint8Array): Promise<string> {
     return this.exclusive(async () => {
@@ -357,17 +376,17 @@ export class Vault {
       }
       const name = attachmentFileName(fileName)
       const dot = name.lastIndexOf('.')
-      const dir = resolveInVault(this.root, ATTACHMENTS_DIR)
-      const created = !(await exists(dir))
-      await fs.mkdir(dir, { recursive: true })
-      if (created) this.emit({ type: 'add', path: ATTACHMENTS_DIR })
+      // Saved next to the note (user decision 2026-12-14: no attachments/ folder); embeds find it by name
+      const folder = path.posix.dirname(normalizeRel(notePath))
+      const dirRel = folder === '.' ? '' : folder
+      const dir = dirRel === '' ? this.root : resolveInVault(this.root, dirRel)
       for (let i = 0; ; i++) {
         const candidate = i === 0 ? name : `${name.slice(0, dot)} ${i}${name.slice(dot)}`
         try {
           await fs.writeFile(path.join(dir, candidate), data, { flag: 'wx' })
-          const rel = `${ATTACHMENTS_DIR}/${candidate}`
-          // PDFs are listed in the file tree (images aren't)
-          if (isPdfPath(rel)) this.emit({ type: 'add', path: rel })
+          const rel = dirRel ? `${dirRel}/${candidate}` : candidate
+          // Shown in the file tree, and refreshes the asset list for ![[…]] embeds
+          this.emit({ type: 'add', path: rel })
           return rel
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
@@ -376,7 +395,7 @@ export class Vault {
     })
   }
 
-  /** Renames or moves a note, PDF or folder; a note's history follows. A PDF must stay a PDF (it isn't in the DB). */
+  /** Renames or moves a note, PDF, image or folder; a note's history follows. A PDF or image keeps its kind (it isn't in the DB). */
   rename(from: string, to: string): Promise<void> {
     return this.exclusive(async () => {
       from = normalizeRel(from)
@@ -386,8 +405,11 @@ export class Vault {
       const absFrom = resolveInVault(this.root, from)
       const absTo = resolveInVault(this.root, to)
       const stat = await fs.stat(absFrom)
-      if (stat.isFile() && isPdfPath(from)) {
-        if (!isPdfPath(to)) throw new Error(`PDFs must keep the .pdf extension: ${to}`)
+      const kind = stat.isFile() ? embedKind(from) : null
+      if (kind === 'pdf') {
+        if (embedKind(to) !== 'pdf') throw new Error(`PDFs must keep the .pdf extension: ${to}`)
+      } else if (kind === 'image') {
+        if (embedKind(to) !== 'image') throw new Error(`Images must keep an image extension: ${to}`)
       } else if (stat.isFile() && !isNotePath(to)) throw new Error(`Notes must be .md files: ${to}`)
       if (await exists(absTo)) throw new Error(`Destination already exists: ${to}`)
       await fs.mkdir(path.dirname(absTo), { recursive: true })

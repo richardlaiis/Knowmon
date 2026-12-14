@@ -31,4 +31,4 @@ int main() {
 }
 ```
 
-![](../attachments/L5-2-1.pdf)
+![[L5-2-1.pdf]]

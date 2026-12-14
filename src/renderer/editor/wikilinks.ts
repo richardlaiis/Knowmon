@@ -1,9 +1,10 @@
-// wikilinks in the editor: autocompleting note and PDF names after [[, and Ctrl/Cmd+click to open links
+// wikilinks in the editor: autocompleting note and PDF names after [[ (and images after ![[), and Ctrl/Cmd+click to open links
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { syntaxTree } from '@codemirror/language'
 import { EditorState, type Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { imageMime } from '../../shared/assets'
 import { createLinkResolver, linkTextFor, wikilinkTarget } from '../../shared/links'
 import type { NoteSummary } from '../../shared/types'
 import { nameOrPathScore, rankNotes } from '../src/lib/fuzzy'
@@ -72,7 +73,29 @@ export function pdfLinkOptions(
   })
 }
 
-export type LinkOption = { label: string; detail: string; text: string; type?: 'pdf' }
+/**
+ * ![[ options for images: ranked like PDFs; text is the shortest target that resolves uniquely among all the vault's
+ * images and PDFs (the embed resolver's list), keeping the extension
+ */
+export function imageEmbedOptions(
+  assetPaths: readonly string[],
+  query: string,
+  limit = 20
+): LinkOption[] {
+  const resolve = createLinkResolver(assetPaths)
+  const images = assetPaths.filter((p) => imageMime(p))
+  return rankPdfs(images, query, limit).map((path) => {
+    const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
+    return {
+      label: path.slice(path.lastIndexOf('/') + 1),
+      detail: folder ? `Image · ${folder}` : 'Image',
+      text: linkTextFor(path, resolve),
+      type: 'image'
+    }
+  })
+}
+
+export type LinkOption = { label: string; detail: string; text: string; type?: 'pdf' | 'image' }
 
 /**
  * All [[ options: notes and PDFs merged by how well they match (the same scoring for both), so a close PDF match
@@ -114,11 +137,13 @@ export interface WikilinkOptions {
   getNotes: () => Promise<NoteSummary[]>
   /** Vault-relative paths of the PDFs in the vault, also offered after [[ */
   getPdfs: () => readonly string[]
+  /** The vault's images and PDFs; images are offered first after ![[ */
+  getAssets?: () => readonly string[]
   /** newTab: Ctrl/Cmd+Shift+click */
   onOpen: (target: string, newTab: boolean) => void
 }
 
-export function wikilinks({ getNotes, getPdfs, onOpen }: WikilinkOptions): Extension {
+export function wikilinks({ getNotes, getPdfs, getAssets, onOpen }: WikilinkOptions): Extension {
   const source = async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     const line = ctx.state.doc.lineAt(ctx.pos)
     const query = openWikilinkQuery(line.text.slice(0, ctx.pos - line.from))
@@ -126,7 +151,12 @@ export function wikilinks({ getNotes, getPdfs, onOpen }: WikilinkOptions): Exten
     const notes = await getNotes()
     if (ctx.aborted) return null
     const from = ctx.pos - query.length
-    const found = linkOptions(notes, getPdfs(), query)
+    // ![[ is usually an image: offer images first, then notes and PDFs
+    const embed = ctx.state.sliceDoc(from - 3, from) === '![['
+    const found = [
+      ...(embed && getAssets ? imageEmbedOptions(getAssets(), query) : []),
+      ...linkOptions(notes, getPdfs(), query)
+    ]
     const options: Completion[] = found.map((o, i) => ({
       label: o.label,
       detail: o.detail,

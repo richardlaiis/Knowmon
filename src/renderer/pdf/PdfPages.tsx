@@ -7,7 +7,7 @@ import {
   type PDFDocumentProxy,
   type PDFPageProxy
 } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { currentPage, pageTops, type PageSize } from './layout'
+import { currentPage, pageScrollTop, pageTops, type PageSize } from './layout'
 
 /** Canvases larger than this many pixels are drawn at a lower resolution (Chromium's canvas limits and memory) */
 const MAX_CANVAS_PIXELS = 16_777_216
@@ -25,6 +25,8 @@ export interface PdfPagesProps {
   onPage?: (page: number) => void
   /** Reports the scroll container's width (for fit width) */
   onWidth?: (width: number) => void
+  /** Scroll to this page (1-based) first, and keep it there while the scale settles, until the user scrolls */
+  initialPage?: number
 }
 
 export function PdfPages(props: PdfPagesProps): React.JSX.Element {
@@ -79,8 +81,30 @@ export function PdfPages(props: PdfPagesProps): React.JSX.Element {
         scale
       )
     : []
+
+  // ![[x.pdf#page=5]]: pinned to that page (fit width may change the scale a few times) until the user scrolls
+  const pinned = useRef(props.initialPage && props.initialPage > 1 ? props.initialPage : null)
+  const pinnedTop = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el || !pages || pinned.current === null) return
+    const top = pageScrollTop(
+      pageTops(
+        pages.map((p) => p.size),
+        scale
+      ),
+      pinned.current
+    )
+    el.scrollTop = top
+    pinnedTop.current = el.scrollTop
+  }, [scale, pages])
+
   const reportPage = (): void => {
     const el = scroller.current
+    if (el && pinnedTop.current !== null && Math.abs(el.scrollTop - pinnedTop.current) > 2) {
+      pinned.current = null
+      pinnedTop.current = null
+    }
     if (el && onPage) onPage(currentPage(tops, el.scrollTop, el.clientHeight))
   }
   // The page number also changes when zooming or when the pages first appear

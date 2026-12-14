@@ -3,8 +3,8 @@ import { basicSetup } from 'codemirror'
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import type { NoteSummary } from '../../shared/types'
-import { embedComplete } from './embedComplete'
-import { imagePaste, insertAttachments, notePath } from './images'
+import { createLinkResolver } from '../../shared/links'
+import { embedResolver, imagePaste, insertAttachments, notePath } from './images'
 import { openFile } from './pdfEmbed'
 import { livePreview, markdownSupport } from './livePreview'
 import { wikilinks } from './wikilinks'
@@ -23,6 +23,8 @@ export interface EditorProps {
   getNotes: () => Promise<NoteSummary[]>
   /** Vault-relative paths of the vault's PDFs, for [[ and ![]( autocompletion */
   getPdfs?: () => readonly string[]
+  /** The vault's images and PDFs (vault.assets), for ![[name.png]] embeds and ![[ suggestions */
+  assets?: readonly string[]
   /** Ctrl/Cmd+click on a wikilink */
   onOpenLink: (target: string, newTab: boolean) => void
   /** Whether this tab is the current one; it takes focus when switched back to (hidden tabs don't steal focus) */
@@ -41,13 +43,15 @@ export interface EditorProps {
 }
 
 export interface EditorHandle {
-  /** Saves the files to attachments/ and inserts ![](…) for each at the cursor */
+  /** Saves the files to attachments/ and inserts ![[…]] for each at the cursor */
   insertFiles(files: File[]): Promise<void>
 }
 
 const previewMode = new Compartment()
 const previewExtension = (on: boolean): ReturnType<typeof livePreview> => (on ? livePreview() : [])
 const pathConf = new Compartment()
+const assetsConf = new Compartment()
+const NO_ASSETS: readonly string[] = []
 
 export function Editor({
   path,
@@ -58,6 +62,7 @@ export function Editor({
   livePreview: preview,
   getNotes,
   getPdfs,
+  assets = NO_ASSETS,
   onOpenLink,
   active = true,
   onSelectionChange,
@@ -83,6 +88,7 @@ export function Editor({
   })
   const previewRef = useRef(preview)
   const pathRef = useRef(path)
+  const assetsRef = useRef(assets)
   const activeRef = useRef(active)
 
   useEffect(() => {
@@ -106,7 +112,8 @@ export function Editor({
   const attachmentOpts = useRef({
     save: (note: string, name: string, data: Uint8Array) =>
       callbacks.current.saveAttachment(note, name, data),
-    onError: (e: unknown) => callbacks.current.onError(e)
+    onError: (e: unknown) => callbacks.current.onError(e),
+    getAssets: () => assetsRef.current
   })
   useImperativeHandle(
     handle,
@@ -126,6 +133,14 @@ export function Editor({
     pathRef.current = path
     view.current?.dispatch({ effects: pathConf.reconfigure(notePath.of(path)) })
   }, [path])
+
+  // A new asset list re-resolves ![[…]] embeds without rebuilding the editor
+  useEffect(() => {
+    assetsRef.current = assets
+    view.current?.dispatch({
+      effects: assetsConf.reconfigure(embedResolver.of(createLinkResolver(assets)))
+    })
+  }, [assets])
 
   // Switch between live rendering and source mode without rebuilding the editor (keeping the cursor and undo history)
   useEffect(() => {
@@ -163,12 +178,13 @@ export function Editor({
           markdownSupport(),
           previewMode.of(previewExtension(previewRef.current)),
           pathConf.of(notePath.of(pathRef.current)),
+          assetsConf.of(embedResolver.of(createLinkResolver(assetsRef.current))),
           imagePaste(attachmentOpts.current),
-          embedComplete(() => callbacks.current.getPdfs?.() ?? []),
           openFile.of((p, newTab) => callbacks.current.onOpenFile?.(p, newTab)),
           wikilinks({
             getNotes: () => callbacks.current.getNotes(),
             getPdfs: () => callbacks.current.getPdfs?.() ?? [],
+            getAssets: () => assetsRef.current,
             onOpen: (target, newTab) => callbacks.current.onOpenLink(target, newTab)
           }),
           EditorView.lineWrapping,

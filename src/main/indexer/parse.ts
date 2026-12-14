@@ -1,5 +1,6 @@
 // Note parsing: frontmatter, dates, [[links]]. Pure functions, no file system or DB access.
 import matter from 'gray-matter'
+import { imageMime } from '../../shared/assets'
 import { linkKey, wikilinkTarget } from '../../shared/links'
 
 export interface WikilinkRef {
@@ -43,7 +44,11 @@ export function parseNote(path: string, content: string): ParsedNote {
   }
 }
 
-/** Finds every wikilink, skipping code blocks and inline code */
+/**
+ * Finds every wikilink, skipping code blocks and inline code.
+ * Images aren't link targets (`![[circuit.png]]` is an embed, and an image is never a note), so they're left out;
+ * otherwise they'd count as links to missing notes.
+ */
 export function extractWikilinks(text: string): WikilinkRef[] {
   const out: WikilinkRef[] = []
   let fence: string | null = null
@@ -68,7 +73,9 @@ export function extractWikilinks(text: string): WikilinkRef[] {
     }
     for (const m of maskInlineCode(line).matchAll(WIKILINK)) {
       const target = wikilinkTarget(m[1])
-      if (target) out.push({ target, line: i + 1, from: m.index, to: m.index + m[0].length })
+      if (target && !imageMime(target)) {
+        out.push({ target, line: i + 1, from: m.index, to: m.index + m[0].length })
+      }
     }
   }
   return out
